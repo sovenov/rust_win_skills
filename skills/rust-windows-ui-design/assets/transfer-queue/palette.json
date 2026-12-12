@@ -1,0 +1,24 @@
+{
+  "themes": {
+    "light": {
+      "paper": "#F8F9FB", "ink": "#17223B", "muted": "#526079",
+      "accent": "#2F50C6", "on_accent": "#FFFFFF", "pressed": "#233C99",
+      "tint": "#E6ECFF", "line": "#DCE2ED", "success": "#067360", "track": "#C4CEE8"
+    },
+    "dark": {
+      "paper": "#151C29", "ink": "#F0F3FB", "muted": "#A4B2CD",
+      "accent": "#9FB8FF", "on_accent": "#101E40", "pressed": "#C4D4FF",
+      "tint": "#253456", "line": "#303B50", "success": "#56D5AC", "track": "#3B4B6B"
+    }
+  },
+  "pairs": [
+    ["ink", "paper", 4.5],
+    ["muted", "paper", 4.5],
+    ["accent", "paper", 4.5],
+    ["accent", "tint", 4.5],
+    ["success", "paper", 4.5],
+    ["on_accent", "accent", 4.5],
+    ["on_accent", "pressed", 4.5],
+    ["accent", "track", 3]
+  ]
+}

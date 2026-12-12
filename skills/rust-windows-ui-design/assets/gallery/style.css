@@ -1,0 +1,110 @@
+* {box-sizing:border-box}
+:root {font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:#18243b;background:#f9fafc;--blue:#174bd7;--quiet:#53617b;--line:#dce2eb}
+body {margin:0 auto;max-width:1280px;padding:0 4vw 32px}
+button,select,input {font:inherit;accent-color:var(--blue);cursor:pointer}
+button,select {color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 12px}
+button:hover {background:#edf0f7}
+button[aria-pressed=true],#list a[aria-current=page] {color:var(--blue);background:#e3ebff}
+:focus-visible {outline:3px solid #1254ea;outline-offset:3px}
+header,.title,#tools,.row,.bar,#list a {display:flex;align-items:center;gap:12px}
+header {height:76px;border-bottom:1px solid var(--line)}
+header strong {font-size:17px;font-weight:650;letter-spacing:-.4px}
+header span {margin-left:auto;color:var(--quiet);font-size:14px}
+main {display:grid;grid-template-columns:205px minmax(0,1fr);gap:4vw;margin-top:34px}
+h1,h2,h3,p {margin:0}
+h1 {font-size:clamp(26px,3vw,34px);line-height:1.15;letter-spacing:-1.15px;font-weight:650}
+h2 {font-size:11px;letter-spacing:1.6px;color:var(--quiet);text-transform:uppercase}
+nav h2 {padding:9px 14px 17px}
+#list {display:grid;gap:5px}
+#list a {padding:11px 14px;border-radius:7px;text-decoration:none;color:#374661;font-weight:550}
+#list a:hover {background:#eef1f7}
+#list svg {width:20px;height:20px;flex:none}
+.title,#tools,.bar {justify-content:space-between;flex-wrap:wrap}
+#kind {font:12px/1.6 Consolas,monospace;color:#3b4964}
+#intro {margin:9px 0 18px;color:var(--quiet)}
+#tools {font-size:14px;margin-bottom:12px;justify-content:start;gap:6px}
+#tools button {background:white;border-color:#c3cdda}
+#tools [aria-pressed=true] {background:#e3ebff;border-color:#9db5f8}
+#tools .tip {color:var(--quiet);padding:7px 0}
+#tools a {margin-left:auto;color:var(--blue);text-underline-offset:3px}
+.stage {display:grid;place-items:center;min-height:450px;padding:24px;background:#e8edf6 radial-gradient(#cdd6e6 .8px,transparent .9px) 0 0/15px 15px;border:1px solid var(--line);border-radius:10px}
+#preview {width:100%;max-width:710px;min-width:0;container-type:inline-size}
+#preview.narrow {max-width:400px}
+.shot {display:block;width:auto;max-width:100%;margin:auto;height:auto;box-shadow:0 6px 24px #20366124}
+footer {display:grid;grid-template-columns:1fr 1fr;gap:32px;margin:24px 0 0}
+footer p {font-size:14px;line-height:1.55;margin-top:7px;color:#374661}
+.study {box-shadow:0 7px 25px #20366122;overflow:hidden;background:white;border:1px solid #aeb9c9;border-radius:6px;color:#18243b;font-size:14px}
+.study h3 {font-size:22px;line-height:1.2;letter-spacing:-.5px;font-weight:600}
+small {display:block;font-size:13px;color:var(--quiet)}
+.study .row {padding:15px 16px;justify-content:space-between}
+.settings {background:linear-gradient(115deg,#f0f2fe,#f4f7fb 58%);padding:26px}
+.settings h3 {margin:0 0 20px}
+.settings .row {background:#ffffffde;margin-top:5px;border:1px solid #dfe3ee;border-radius:7px}
+.settings select {background:white;border-color:#808ba2;padding:4px}
+.settings input {appearance:none;width:40px;min-width:40px;height:22px;background:#687286;border-radius:14px;margin:0}
+.settings input:checked {background:#155baf}
+.settings input:before {content:"";display:block;width:14px;height:14px;margin:4px;background:white;border-radius:50%}
+.settings input:checked:before {transform:translateX(18px)}
+.settings input:disabled {opacity:.5}
+.settings label:has(:disabled) {background:#edf0f6}
+.editor {display:grid;grid-template-columns:32% 1fr;min-height:340px}
+.editor aside {background:#f1f4f8;padding:18px 10px;border-right:1px solid var(--line)}
+.editor aside small {margin:0 8px 10px}
+.editor aside button {text-align:left;width:100%;padding:9px}
+.editor section {padding:25px}
+.editor h3 {margin:26px 0 16px}
+.editor p {font:17px/1.6 Georgia,serif;color:#344257}
+.editor hr {border:0;border-top:1px solid var(--line);margin:22px 0 14px}
+.studio {background:#181f2c;color:#ecf3ff;border:1px solid #293248;padding:22px;font-variant-numeric:tabular-nums}
+.studio small {color:#c2ccdf}
+.studio svg {display:block;width:100%;height:168px;margin:6px 0;background:#101627}
+.studio output {font:22px Consolas,monospace;color:#fed785}
+.studio .bar {margin:0 0 15px}
+.studio input {width:100%;margin:4px 0;accent-color:#fed785}
+.studio :focus-visible {outline-color:white}
+.tableWrap {overflow:auto}
+table {border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:left;width:100%;white-space:nowrap}
+td,th {border-bottom:1px solid #e2e7ee;padding:4px 12px;font-size:13px}
+td:last-child,th:last-child {text-align:right}
+th {background:#f2f5f8;color:#374661;font-weight:600}
+tbody tr:hover {background:#edf4fc}
+td button,th button {padding:0;color:#144d93;text-decoration:underline;text-underline-offset:3px}
+td strong {color:#943d0b}
+.report {padding:24px}
+.report .row {padding:0}
+.report select {border-color:#abb5c8}
+.report output {display:block;font-size:32px;font-weight:600;color:#126752;margin:10px 0 0;letter-spacing:-.7px}
+.report svg {display:block;min-width:0;width:100%;height:140px}
+.report .axis {display:flex;gap:12px;align-items:center;margin-top:10px}
+.report .axis small {font-variant-numeric:tabular-nums;line-height:28px;text-align:right}
+.report .bar {margin:0 0 10px 34px;color:var(--quiet)}
+.report summary {cursor:pointer;color:#126752}
+@container (max-width:510px) {
+  .editor {grid-template-columns:100%}
+  .editor aside {border-right:0;border-bottom:1px solid var(--line);padding:10px}
+  .editor aside button {width:auto}
+  .editor section,.studio,.report,.settings {padding:16px}
+  .settings .row {padding:12px;flex-wrap:wrap}
+  .report .row {flex-wrap:wrap}
+  .report output {font-size:26px}
+}
+@media(max-width:900px) {
+  main {display:block;margin-top:18px}
+  nav h2 {display:none}
+  #list {display:flex;flex-wrap:wrap;margin-bottom:22px}
+  #list a {padding:6px 8px;font-size:14px;gap:6px}
+  #list svg {width:16px}
+  .stage {min-height:0;padding:16px}
+}
+@media(max-width:600px) {
+  header {height:60px}
+  header span {display:none}
+  .stage {padding:9px}
+  footer {grid-template-columns:1fr;gap:18px}
+  #tools a {margin:4px 0}
+}
+@media(forced-colors:active) {
+  .settings input {appearance:auto}
+  .settings input:before {display:none}
+  #list a[aria-current=page],button[aria-pressed=true] {outline:2px solid Highlight}
+}

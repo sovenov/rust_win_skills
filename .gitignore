@@ -1,0 +1,16 @@
+# Local build products and reports
+target/
+.venv/
+__pycache__/
+*.pyc
+/.local/
+/artifacts/
+/.playwright-cli/
+*.exe
+*.dll
+*.pdb
+*.iso
+*.vdi
+*.vmdk
+*.vbox*
+.env

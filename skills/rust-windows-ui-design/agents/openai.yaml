@@ -1,0 +1,7 @@
+interface:
+  display_name: "Rust Windows UI Design"
+  short_description: "Design Rust desktop layouts, themes and controls for Windows"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#174BD7"
+  default_prompt: "Use $rust-windows-ui-design to match this reference in my Rust app and verify keyboard navigation and DPI scaling."

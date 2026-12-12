@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" role="img" aria-label="Rust Windows UI Design">
+  <rect width="32" height="32" rx="8" fill="#174bd7"/>
+  <path d="M7 8h18v4H7zm0 7h5v9H7z" fill="#a6d7ff"/>
+  <path d="M15 15h10v9H15z" fill="#fff"/>
+</svg>

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Rust Windows Development"
+  short_description: "Build and verify Rust apps for Windows 10 1607 and later"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#086353"
+  default_prompt: "Use $rust-windows-development to check this Rust app for Windows 10 1607 compatibility and fix any confirmed issues."

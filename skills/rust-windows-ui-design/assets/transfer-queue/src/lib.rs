@@ -1,0 +1,371 @@
+//! Interactive layout specimen with synthetic data. No files are transferred.
+mod view;
+use std::{
+    io,
+    ptr::{null, null_mut},
+};
+use view::*;
+use windows_sys::{
+    core::w,
+    Win32::{
+        Foundation::*,
+        Graphics::Gdi::*,
+        System::LibraryLoader::GetModuleHandleW,
+        UI::{Controls::*, HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+    },
+};
+
+// windows-sys aliases GetWindowLongPtrW to GetWindowLongW on 32-bit Windows.
+#[cfg(target_pointer_width = "32")]
+type Flags = i32;
+#[cfg(target_pointer_width = "64")]
+type Flags = isize;
+const PAUSED: Flags = 1;
+const DARK_MODE: Flags = 2;
+// Low bits retain the live queue state. The remaining bits select a profile
+// by one-based index. Zero keeps the original transfer queue palette.
+const PROFILE_FIRST: usize = 400;
+const STYLE: u32 = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+
+// In WM_KEYDOWN, bit 30 records the previous key state.
+fn first_press(flags: LPARAM) -> bool {
+    flags & (1 << 30) == 0
+}
+
+#[test]
+fn holding_enter_activates_once() {
+    let downs = [0x001c0001, 0x401c0001, 0x401c0002];
+    assert_eq!(downs.into_iter().filter(|&lp| first_press(lp)).count(), 1);
+}
+
+// SAFETY: These HWNDs belong to this UI thread. GWLP_USERDATA stores only
+// integer flags, so nested message dispatch never aliases a mutable reference.
+unsafe fn current(hwnd: HWND) -> View {
+    let flags = GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    let mut rect = RECT::default();
+    GetClientRect(hwnd, &mut rect);
+    View {
+        width: rect.right,
+        height: rect.bottom,
+        dpi: GetDpiForWindow(hwnd).max(96) as i32,
+        paused: flags & PAUSED != 0,
+        dark: flags & DARK_MODE != 0,
+        profile: ((flags >> 2) as usize)
+            .checked_sub(1)
+            .and_then(|i| PROFILES.get(i))
+            .copied(),
+    }
+}
+
+unsafe fn layout(hwnd: HWND) {
+    let view = current(hwnd);
+    for id in [THEME, ACTION] {
+        let r = view.button(id);
+        let child = GetDlgItem(hwnd, id);
+        if !child.is_null() {
+            MoveWindow(child, r.left, r.top, r.right - r.left, r.bottom - r.top, 1);
+        }
+    }
+    InvalidateRect(hwnd, null(), 0);
+}
+
+unsafe fn outer(w: i32, h: i32, dpi: i32, menu: bool) -> RECT {
+    let mut r = RECT {
+        left: 0,
+        top: 0,
+        right: scale(w, dpi),
+        bottom: scale(h, dpi),
+    };
+    AdjustWindowRectExForDpi(&mut r, STYLE, i32::from(menu), 0, dpi as u32);
+    r
+}
+
+unsafe fn sync_captions(hwnd: HWND) {
+    let view = current(hwnd);
+    for id in [THEME, ACTION] {
+        let caption: Vec<_> = view.caption(id).encode_utf16().chain([0]).collect();
+        SetWindowTextW(GetDlgItem(hwnd, id), caption.as_ptr());
+        InvalidateRect(GetDlgItem(hwnd, id), null(), 0);
+    }
+    InvalidateRect(hwnd, null(), 0);
+}
+
+// Build a real keyboard-accessible menu. The attached root owns its submenu.
+unsafe fn attach_styles(hwnd: HWND) -> io::Result<()> {
+    let root = CreateMenu();
+    if root.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    let build = || -> io::Result<()> {
+        let sub = CreatePopupMenu();
+        if sub.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        if AppendMenuW(root, MF_POPUP, sub as usize, w!("&Оформление")) == 0 {
+            let error = io::Error::last_os_error();
+            DestroyMenu(sub);
+            return Err(error);
+        }
+        for (i, p) in PROFILES.iter().enumerate() {
+            let name: Vec<_> = p.name.encode_utf16().chain([0]).collect();
+            if AppendMenuW(sub, MF_STRING, PROFILE_FIRST + i, name.as_ptr()) == 0 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        if SetMenu(hwnd, root) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    };
+    let result = build();
+    if result.is_err() {
+        DestroyMenu(root);
+    }
+    result
+}
+
+unsafe fn select_profile(hwnd: HWND, index: usize) {
+    let Some(p) = PROFILES.get(index) else {
+        return;
+    };
+    let selection = ((index + 1) as Flags) << 2;
+    let retained = GetWindowLongPtrW(hwnd, GWLP_USERDATA) & (PAUSED | DARK_MODE);
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, selection | retained);
+    CheckMenuRadioItem(
+        GetSubMenu(GetMenu(hwnd), 0),
+        0,
+        (PROFILES.len() - 1) as u32,
+        index as u32,
+        MF_BYPOSITION,
+    );
+    let title: Vec<_> = format!("{} · Rust Windows UI Design", p.name)
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    SetWindowTextW(hwnd, title.as_ptr());
+    layout(hwnd);
+    sync_captions(hwnd);
+}
+
+// SAFETY: Registered only on the class below. The OS provides each message's
+// documented pointers for the duration of the call. Copy values before re-entry.
+unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_COMMAND
+            if lp == 0
+                && (PROFILE_FIRST..PROFILE_FIRST + PROFILES.len()).contains(&wp)
+                && !GetMenu(hwnd).is_null() =>
+        {
+            select_profile(hwnd, wp - PROFILE_FIRST);
+        }
+        WM_COMMAND if wp == ACTION as usize || wp == THEME as usize => {
+            let flag = if wp == ACTION as usize {
+                PAUSED
+            } else {
+                DARK_MODE
+            };
+            SetWindowLongPtrW(
+                hwnd,
+                GWLP_USERDATA,
+                GetWindowLongPtrW(hwnd, GWLP_USERDATA) ^ flag,
+            );
+            sync_captions(hwnd);
+        }
+        WM_SETFOCUS => {
+            let button = GetDlgItem(hwnd, ACTION);
+            if !button.is_null() {
+                SetFocus(button);
+            }
+        }
+        WM_PAINT => {
+            let mut paint = PAINTSTRUCT::default();
+            let dc = BeginPaint(hwnd, &mut paint);
+            if !dc.is_null() {
+                draw(dc, current(hwnd));
+            }
+            EndPaint(hwnd, &paint);
+        }
+        WM_PRINTCLIENT if wp != 0 => {
+            draw(wp as HDC, current(hwnd));
+        }
+        WM_DRAWITEM if lp != 0 && (wp == ACTION as usize || wp == THEME as usize) => {
+            let item = *(lp as *const DRAWITEMSTRUCT);
+            draw_button(
+                item.hDC,
+                current(hwnd),
+                wp as i32,
+                item.rcItem,
+                item.itemState & ODS_SELECTED != 0,
+                item.itemState & ODS_FOCUS != 0,
+            );
+            return 1;
+        }
+        WM_GETMINMAXINFO if lp != 0 => {
+            let min = outer(
+                MIN_WIDTH,
+                HEIGHT,
+                current(hwnd).dpi,
+                !GetMenu(hwnd).is_null(),
+            );
+            (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT {
+                x: min.right - min.left,
+                y: min.bottom - min.top,
+            };
+        }
+        WM_SIZE => layout(hwnd),
+        WM_DPICHANGED if lp != 0 => {
+            let r = *(lp as *const RECT);
+            SetWindowPos(
+                hwnd,
+                null_mut(),
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+            layout(hwnd);
+        }
+        WM_DESTROY => PostQuitMessage(0),
+        _ => return DefWindowProcW(hwnd, msg, wp, lp),
+    }
+    0
+}
+
+/// Run a synthetic queue. The style lab adds a menu without changing file state.
+pub fn run(styles: bool) -> io::Result<()> {
+    let selected = if styles {
+        let id = std::env::args_os()
+            .filter_map(|v| v.into_string().ok())
+            .find_map(|s| s.strip_prefix("--style=").map(str::to_owned))
+            .unwrap_or_else(|| {
+                PROFILES
+                    .iter()
+                    .find(|p| p.id == "win11")
+                    .unwrap_or(&PROFILES[0])
+                    .id
+                    .to_owned()
+            });
+        PROFILES
+            .iter()
+            .position(|p| p.id == id)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Unknown --style profile"))?
+    } else {
+        0
+    };
+    let option = |flag: &str| std::env::args_os().any(|s| s == flag);
+    let flags =
+        if option("--paused") { PAUSED } else { 0 } | if option("--dark") { DARK_MODE } else { 0 };
+    let width = if option("--compact") {
+        MIN_WIDTH
+    } else {
+        WIDTH
+    };
+
+    // SAFETY: This single-threaded message pump owns all windows. The class
+    // name and cursor live through shutdown. Child HWNDs die with the parent.
+    unsafe {
+        let instance = GetModuleHandleW(null());
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(proc),
+            hInstance: instance,
+            lpszClassName: w!("TransferQueueExample"),
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+            ..Default::default()
+        };
+        if RegisterClassW(&class) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let window = CreateWindowExW(
+            0,
+            class.lpszClassName,
+            w!("Transfer queue · Preview"),
+            STYLE,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            WIDTH,
+            HEIGHT,
+            null_mut(),
+            null_mut(),
+            instance,
+            null(),
+        );
+        if window.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        SetWindowLongPtrW(window, GWLP_USERDATA, flags);
+        for id in [THEME, ACTION] {
+            let child = CreateWindowExW(
+                0,
+                w!("BUTTON"),
+                null(),
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW as u32,
+                0,
+                0,
+                1,
+                1,
+                window,
+                id as HMENU,
+                instance,
+                null(),
+            );
+            if child.is_null() {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        if styles {
+            if let Err(err) = attach_styles(window) {
+                DestroyWindow(window);
+                return Err(err);
+            }
+            select_profile(window, selected);
+        }
+        let r = outer(width, HEIGHT, current(window).dpi, styles);
+        SetWindowPos(
+            window,
+            null_mut(),
+            0,
+            0,
+            r.right - r.left,
+            r.bottom - r.top,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+        layout(window);
+        sync_captions(window);
+        if option("--offscreen") {
+            // PrintWindow needs a mapped window. Never focus the test window.
+            SetWindowPos(
+                window,
+                null_mut(),
+                -30000,
+                -30000,
+                0,
+                0,
+                SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE | SWP_SHOWWINDOW,
+            );
+        } else {
+            ShowWindow(window, SW_SHOW);
+        }
+        let mut msg = MSG::default();
+        loop {
+            match GetMessageW(&mut msg, null_mut(), 0, 0) {
+                -1 => return Err(io::Error::last_os_error()),
+                0 => return Ok(()),
+                _ => {}
+            }
+            if msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN as usize {
+                let focus = GetFocus();
+                if !focus.is_null() && GetParent(focus) == window {
+                    if first_press(msg.lParam) {
+                        SendMessageW(focus, BM_CLICK, 0, 0);
+                    }
+                    continue;
+                }
+            }
+            if IsDialogMessageW(window, &msg) == 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+    }
+}

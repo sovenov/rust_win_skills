@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Rust Windows UI Design · Галерея</title>
+<link rel="stylesheet" href="style.css">
+<script src="gallery.js" defer></script>
+</head>
+<body>
+<header>
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="8" fill="#174bd7"/>
+    <path d="M7 8h18v4H7zm0 7h5v9H7z" fill="#a6d7ff"/><path fill="white" d="M15 15h10v9H15z"/>
+  </svg>
+  <strong>Rust Windows UI Design</strong><span><a href="index.html">← Все стили и компоненты</a></span>
+</header>
+<main>
+  <nav aria-label="Визуальные направления"><h2>Примеры</h2><div id="list"></div></nav>
+  <article aria-labelledby="name">
+    <div class="title"><h1 id="name"></h1><span id="kind"></span></div>
+    <p id="intro"></p>
+    <div id="tools"></div>
+    <section class="stage" aria-label="Пример окна"><div id="preview"></div></section>
+    <footer><div><h2>Что сохранить</h2><p id="keep"></p></div><div><h2>Как проверить</h2><p id="test"></p></div></footer>
+    <noscript>Для переключения примеров откройте галерею в браузере с JavaScript.</noscript>
+  </article>
+</main>
+</body>
+</html>
