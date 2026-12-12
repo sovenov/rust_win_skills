@@ -79,11 +79,13 @@ class Packages(unittest.TestCase):
         self.assertIn("Copyright (c) 2026 sovenov", license_text)
         for skill in (UI, DEV):
             self.assertEqual((skill / "LICENSE").read_text(encoding="utf-8"), license_text)
-        for doc in (ROOT / "README.md", ROOT / "README.en.md", ROOT / "tests/README.md"):
+        for doc in (ROOT / "README.md", ROOT / "README.ru.md", ROOT / "tests/README.md"):
             body = doc.read_text(encoding="utf-8")
             if doc.parent == ROOT:
                 self.assertIn("sovenov/rust_win_skills", body)
                 self.assertNotIn("OWNER/REPO", body)
+                other = "README.ru.md" if doc.name == "README.md" else "README.md"
+                self.assertIn(f"]({other})", body)
             for link in re.findall(r"\]\(([^)\n]+)\)", body):
                 if not link.startswith("https://"):
                     self.assertTrue((doc.parent / link).is_file(), link)

@@ -1,82 +1,97 @@
 # Rust Windows Skills
 
-Русский · [English](README.en.md)
+**English** · [Русский](README.ru.md)
 
 **Rust Windows Development `1.0.0` · Rust Windows UI Design `1.0.0`**
 
-Два независимых навыка для Codex. Один помогает разрабатывать и проверять приложения на Rust для Windows, другой — проектировать и дорабатывать интерфейс. Для новых приложений с поддержкой старых систем ориентиром служит Windows 10 Enterprise 2016 LTSB, версия 1607, сборка 14393. В существующем проекте учитываются его собственные требования.
+Two independent Codex skills for Rust desktop apps. For new projects targeting older Windows versions, the starting point is Windows 10 Enterprise 2016 LTSB, version 1607, build 14393. Existing projects keep their own requirements.
 
-| Навык | Когда использовать | Что входит |
-| --- | --- | --- |
-| [Rust Windows Development](skills/rust-windows-development/SKILL.md) | Приложение не запускается, окно зависает, выросла нагрузка, нужно проверить сборку | Rust и Win32, Cargo, x64 и x86, SIMD и потоки, CPU и GPU, анализ импортов EXE и DLL, измерение ресурсов, Inno Setup и VirtualBox |
-| [Rust Windows UI Design](skills/rust-windows-ui-design/SKILL.md) | Нужно спроектировать окно, улучшить читаемость и плавность, проверить масштабирование или управление с клавиатуры | 12 стилей, 10 компоновок, 48 компонентов, системное меню, доступность, проверка контраста, анализ кадров, Direct3D 11 и три примера на Rust |
+| Skill | Use it for |
+| --- | --- |
+| [Rust Windows Development](skills/rust-windows-development/SKILL.md) | Win32, Cargo, x64 and x86 MSVC builds, SIMD, parallelism, CPU and GPU acceleration, PE imports, process measurements, an Inno Setup template and VirtualBox tests |
+| [Rust Windows UI Design](skills/rust-windows-ui-design/SKILL.md) | Window layout, classic menus, interaction states, themes, DPI, accessibility, contrast checks, frame intervals, D3D11 and native captures |
 
-## Установка из GitHub
+## Install from GitHub
 
-В чате Codex вызовите [Skill Installer](https://github.com/openai/skills#installation). Скопируйте запрос целиком, чтобы установить оба навыка.
-
-```text
-$skill-installer Установи из GitHub-репозитория sovenov/rust_win_skills два навыка
-по путям skills/rust-windows-development и skills/rust-windows-ui-design.
-```
-
-Для установки только одного навыка достаточно ссылки на его папку. Для ветки `main` выберите один из запросов.
+Paste this into Codex with [Skill Installer](https://github.com/openai/skills#installation).
 
 ```text
-$skill-installer Установи https://github.com/sovenov/rust_win_skills/tree/main/skills/rust-windows-ui-design
+$skill-installer Install both skills from sovenov/rust_win_skills on GitHub
+using paths skills/rust-windows-development and skills/rust-windows-ui-design.
+```
+
+For a single skill use one of these prompts.
+
+```text
+$skill-installer Install https://github.com/sovenov/rust_win_skills/tree/main/skills/rust-windows-development
 ```
 
 ```text
-$skill-installer Установи https://github.com/sovenov/rust_win_skills/tree/main/skills/rust-windows-development
+$skill-installer Install https://github.com/sovenov/rust_win_skills/tree/main/skills/rust-windows-ui-design
 ```
 
-При другой основной ветке укажите её имя вместо `main`. Каждый каталог содержит всё необходимое для самого навыка. Папка `tests` нужна только для проверки репозитория.
+Open a new conversation and check that the installed skills appear in Codex. If they are missing, restart Codex. Each skill folder is self-contained. Installation does not include compilers, Python or a virtual machine. See [Codex skills](https://developers.openai.com/codex/skills/).
 
-Начните новый диалог и проверьте наличие нужного имени в списке навыков. Если изменения ещё не видны, перезапустите Codex. Установщик останавливается, когда папка с таким именем уже существует. Для обновления сохраните собственные изменения и предыдущую версию отдельно, затем установите выбранную ревизию из этого репозитория в свободный каталог. [Как Codex подключает навыки](https://developers.openai.com/codex/skills/).
+## Update installed skills
 
-## Примеры запросов
+[Skill Installer](https://github.com/openai/skills/blob/main/skills/.system/skill-installer/SKILL.md) copies the selected folders to your computer. It does not automatically pull changes from GitHub and stops if the destination already exists.
 
-**Совместимость и диагностика**
+Paste this request into Codex to update the skills you already have. To update just one, keep only its path in the list.
 
 ```text
-$rust-windows-development На Windows 11 программа работает, а на Windows 10
-1607 закрывается до появления окна. Изучи зависимости и итоговый EXE.
-Исправь подтверждённую причину. Раздели выводы по импортам и по запуску.
+Use the main branch of sovenov/rust_win_skills on GitHub to update
+only the skills from this list that I already have installed.
+
+- skills/rust-windows-development
+- skills/rust-windows-ui-design
+
+Download the listed folders from a single commit into a temporary
+directory. Compare their contents with the installed copies, even if
+the version numbers match. Skip missing or identical installations.
+If an update would overwrite local edits, show me the differences
+and wait for my decision before replacing that skill.
+
+Back up each skill being updated outside the directories Codex scans
+for skills. Replace the whole folder and verify its contents, name
+and metadata.version in SKILL.md. If verification fails, restore
+the backup. Report the commit, old and new versions and backup paths.
 ```
 
-**Обзор интерфейса без изменения кода**
+To install a specific revision, replace `main` in the request with a published Git tag or commit SHA. Open a new Codex conversation after the update. If the old version still appears, restart Codex.
+
+## Example prompts
 
 ```text
-$rust-windows-ui-design Оцени окно настроек по приложенным скриншотам.
-На ширине 480 при масштабе 150% пропадает кнопка сохранения.
-Предложи два варианта компоновки и объясни, как их проверить. Код не меняй.
+$rust-windows-development Investigate why this app exits before showing a
+window on Windows 10 1607. Check the release EXE, DLLs and enabled Cargo
+features. Fix the confirmed issue and distinguish static and runtime evidence.
 ```
 
-**Совместная разработка**
+```text
+$rust-windows-ui-design Review the attached settings screen at 150% scale.
+Suggest two layouts that keep Save accessible at 480 logical units.
+Leave the code unchanged.
+```
 
 ```text
 $rust-windows-development $rust-windows-ui-design
-Добавь в приложение на Rust окно очереди экспорта под Windows 10 1607 x64
-и новее. Сохрани текущий графический стек. Проверь длинные имена файлов,
-тёмную тему, управление с клавиатуры и работу без среды разработки.
+Build a Rust file catalog for Windows 10 1607 x64 and x86. Use a native
+title bar and File, Edit, View, Search, Tools and Help menus. Verify Ctrl+F,
+F3, selection after sorting, the status bar and the empty state.
 ```
 
-Вопросы и задания можно писать по-русски. Инструкции внутри навыков написаны на английском. Для постоянных ограничений конкретного проекта укажите минимальную сборку Windows, архитектуры и команды проверки в его [AGENTS.md](https://developers.openai.com/codex/guides/agents-md/).
+## Performance across older and newer PCs
 
-## Производительность на старых и современных компьютерах
+[Development](skills/rust-windows-development/references/acceleration.md) helps identify bottlenecks, keep a portable release per architecture and select optional instructions at runtime. A build tuned globally to the developer's CPU can fail on other PCs. Check the precise CPU model, OS, compiler and libraries. Our Rust 1.100.0 MSVC toolchain enabled SSE2 for x86 and additionally SSE3 and CMPXCHG16B for x64. Family names like Core 2 Duo, Pentium or Athlon alone cannot establish support. Selecting a baseline path still requires the CPU features of the whole build.
 
-[Навык разработки](skills/rust-windows-development/references/acceleration.md) помогает определить, что замедляет приложение, и подобрать ускорение под конкретную задачу. Для массового выпуска он рекомендует сохранить базовый вариант для каждой разрядности и выбирать дополнительные инструкции во время работы. Сборка целиком под процессор разработчика может не запуститься у других пользователей.
-
-Поддержка зависит от точной модели процессора, Windows, компилятора и библиотек. В проверенной конфигурации Rust 1.100.0 для x86 включён SSE2, для x64 дополнительно SSE3 и CMPXCHG16B. Одного названия Core 2 Duo, Pentium или Athlon недостаточно для гарантии. Выбор базового режима не снижает требования самой сборки.
-
-| Где собирают → где запускают | Что проверять |
+| Build PC → user's PC | What to check |
 | --- | --- |
-| Современный ПК → старый двухъядерный ПК | В коде запуска и зависимостях нет обязательных новых инструкций. Базовая реализация даёт правильный результат на целевом процессоре. |
-| Старый Xeon → современный Intel или AMD | Если на Xeon работают инструменты сборки, в программу можно включить функции с AVX2. Их наличие в сборке не должно зависеть от возможностей Xeon. Проверять их нужно на компьютере с AVX2. |
+| New PC → older dual-core PC | Keep startup and dependencies portable. Verify the baseline on the destination. |
+| Older Xeon → current Intel or AMD | If the Xeon runs the build tools, include AVX2 functions regardless of the Xeon's own capabilities. Verify them on a machine with AVX2. |
 
-[Get-CpuFeatures.ps1](skills/rust-windows-development/scripts/Get-CpuFeatures.ps1) показывает, какие инструкции Cargo добавляет или убирает для выбранного приложения относительно настроек компилятора. Для сторонних библиотек и фактического запуска нужны отдельные проверки.
+[Get-CpuFeatures.ps1](skills/rust-windows-development/scripts/Get-CpuFeatures.ps1) compares target features of a selected Cargo binary with compiler defaults. Check dependencies and actual launches separately.
 
-[Консольный пример на Rust](skills/rust-windows-development/assets/cpu-dispatch/src/scan.rs) считает переводы строк в памяти и проверяет результат каждого прохода. На Windows с Rust MSVC, средствами сборки MSVC и Windows SDK запустите его из копии репозитория. Для примера сторонние пакеты Rust не нужны.
+The [standalone Rust example](skills/rust-windows-development/assets/cpu-dispatch/src/scan.rs) counts line feeds in memory and verifies every result. From a checkout on Windows with Rust MSVC, MSVC build tools and the Windows SDK, try these four runs. No external crates are needed.
 
 ```powershell
 Set-Location skills/rust-windows-development/assets/cpu-dispatch
@@ -86,76 +101,29 @@ cargo run --locked --offline --release -- auto 1
 cargo run --locked --offline --release -- auto parallel
 ```
 
-В JSON поле `path` показывает выбранный вариант, `workers` — число потоков, `median_ns` и `p95_ns` — время обработки в наносекундах. Режим `auto` использует AVX2 при наличии, затем SSE2 или базовую реализацию. Измеряется только подсчёт в памяти. Выигрыш в приложении нужно проверить на его собственных данных.
+JSON includes the selected `path`, worker count and timings in nanoseconds (`median_ns` and `p95_ns`). Automatic selection prefers AVX2 if available, followed by SSE2 and ordinary Rust. The microbenchmark covers only in-memory counting. Validate the real application separately.
 
-[Навык интерфейса](skills/rust-windows-ui-design/references/rendering-performance.md) помогает проверить плавность прокрутки, нагрузку в простое и поведение при потере графического устройства. В него входят проверка создания устройства Direct3D 11 с аппаратным драйвером и программным WARP и анализ интервалов между кадрами из CSV.
-
-```text
-$rust-windows-development $rust-windows-ui-design
-Во время индексации файлов таблица прокручивается рывками. Приложение
-должно работать на Windows 10 1607 x64 и x86, в том числе без AVX2.
-Найди причину, сравни один поток и несколько, проверь вариант без GPU.
-Покажи время индексации и задержки кадров до и после изменений.
-```
-
-## Классическое окно Windows
-
-![Каталог на Rust с раскрытым меню «Поиск» на Windows 10 LTSB](skills/rust-windows-ui-design/assets/previews/catalog-menu.png)
-
-[Каталог документов](skills/rust-windows-ui-design/references/native-menu.md) использует системную строку заголовка, кнопки управления окном, меню Win32 и таблицу. На снимке открыто меню «Поиск» в Windows 10 1607. В каталоге десять вымышленных записей. Приложение не сканирует диск.
+[UI Design](skills/rust-windows-ui-design/references/rendering-performance.md) covers scrolling, idle load and device loss. It includes a D3D11 hardware and WARP creation probe and an analyzer for frame intervals in a CSV trace.
 
 ```text
 $rust-windows-development $rust-windows-ui-design
-Сделай на Rust классическую утилиту для Windows 10 1607 x64 и x86.
-Сохрани системные кнопки окна. Под заголовком размести «Файл»,
-«Правка», «Вид», «Поиск», «Сервис» и «Справка». Добавь поиск по Ctrl+F,
-переход к следующей строке по F3 и отключаемую строку состояния.
-Проверь те же команды через меню и клавиатуру.
+Scrolling stutters during indexing. Keep Windows 10 1607 x64 and x86
+support including machines without AVX2. Diagnose the cause, compare
+one and multiple workers, and test a software renderer. Report indexing
+time and frame intervals before and after.
 ```
 
-## Как выбрать оформление
+## Three runnable GUI examples
 
-Откройте [галерею интерфейсов](skills/rust-windows-ui-design/assets/gallery/index.html) из папки установленного навыка в современном браузере. Страница работает локально. На GitHub по ссылке открывается исходный код.
+![Rust catalog with the native Search menu on Windows 10 1607](skills/rust-windows-ui-design/assets/previews/catalog-menu.png)
 
-![Галерея оформления, компоновок и компонентов](docs/gallery.png)
+[Classic Windows](skills/rust-windows-ui-design/references/native-menu.md) uses the system frame, native menus and a report list. The example searches ten synthetic Russian records without indexing the disk. The [transfer queue](skills/rust-windows-ui-design/references/fixture.md) demonstrates light and dark themes, keyboard actions and narrow layouts with simulated transfers.
 
-1. Выберите [стиль](skills/rust-windows-ui-design/references/styles.md) и [компоновку](skills/rust-windows-ui-design/references/layouts.md) независимо друг от друга. Попробуйте одну таблицу в оформлении Windows 7 и Windows 11. Сравните её в двух темах и при узком окне.
-2. В разделе «Компоненты» найдите нужный элемент по названию или Win32 API. Каждая из [48 карточек](skills/rust-windows-ui-design/references/components.md) описывает реализацию, ожидаемое поведение и проверку. Это справочник для разработки, готовую библиотеку виджетов устанавливать не нужно.
-3. Через «Настроить» измените цвет или радиус скругления. Скачайте JSON с обеими темами. [Инструкция по профилям](skills/rust-windows-ui-design/references/tokens.md) показывает, как проверить контраст и применить результат в копии Rust-примера.
-4. Переключитесь на «Снимок Rust», чтобы увидеть исходный профиль на реальной очереди. В разделе [«Ещё примеры»](skills/rust-windows-ui-design/assets/gallery/examples.html) сохранены семь предыдущих примеров.
-
-| Группа | Профили |
+| Wide, light | Compact, paused |
 | --- | --- |
-| Оформление Windows | Windows Classic, Windows XP, Windows 7, Windows 10, Windows 11 |
-| Другие визуальные ориентиры | macOS, Bootstrap, Tailwind CSS, Material |
-| Специализированные профили | Minimal, Professional Dark, Paper |
+| ![Wide queue](skills/rust-windows-ui-design/assets/previews/wide-light.png) | ![Compact queue](skills/rust-windows-ui-design/assets/previews/compact-dark-paused.png) |
 
-Стиль описывает внешний вид программы. Например, для приложения под Windows 10 1607 можно заказать оформление в духе Windows 7. Системные рамки и меню будут соответствовать запущенной ОС. Для оформления в духе Bootstrap или Tailwind CSS можно сохранить нативную реализацию. Стиль по скриншоту можно адаптировать отдельно от пресетов.
-
-```text
-$rust-windows-ui-design Сделай файловый менеджер в духе Windows 7.
-Сохрани системную рамку и меню, добавь дерево каталогов и плотную таблицу.
-Покажи, как выглядела бы та же компоновка в стиле Tailwind CSS.
-Оставь текущую реализацию на Rust и поддержку Windows 10 1607.
-```
-
-## Один пример в разных стилях
-
-В `style-lab` одно и то же окно меняет оформление через меню «Оформление». При смене стиля сохраняются выбранная тема и состояние паузы. Все три оконных примера на Rust работают без браузера. Галерея с десятью компоновками служит интерактивным HTML-макетом.
-
-| Windows XP | Professional Dark |
-| --- | --- |
-| ![Windows XP](skills/rust-windows-ui-design/assets/previews/lab-xp-light.png) | ![Studio](skills/rust-windows-ui-design/assets/previews/lab-studio-dark.png) |
-
-## Очередь передачи файлов
-
-[Transfer Queue](skills/rust-windows-ui-design/references/fixture.md) — небольшое приложение на Rust и Win32 с демонстрационными данными. В узком окне остаются видны имена, статусы и основное действие. Переключение темы, пауза и возобновление работают с клавиатуры и мышью. Реальной передачи файлов нет.
-
-| Светлая тема, 568 × 400 | Тёмная тема, 372 × 400 |
-| --- | --- |
-| ![Очередь с размерами файлов](skills/rust-windows-ui-design/assets/previews/wide-light.png) | ![Компактная очередь на паузе](skills/rust-windows-ui-design/assets/previews/compact-dark-paused.png) |
-
-Для запуска примеров из копии репозитория на Windows x64 нужны стабильный Rust MSVC, средства сборки MSVC и Windows SDK. При первой сборке Cargo может загрузить пакеты из реестра. Команды выполняются из папки примера, чтобы Cargo увидел локальный файл `.cargo/config.toml`.
+Run inside the example directory on Windows with Rust MSVC, MSVC build tools and the Windows SDK. Cargo may need access to the registry on first use.
 
 ```powershell
 Set-Location skills/rust-windows-ui-design/assets/transfer-queue
@@ -164,23 +132,29 @@ cargo run --locked --release --bin transfer-queue -- --compact --dark
 cargo run --locked --release --bin style-lab -- --style=win7 --paused
 ```
 
-## Что проверено
+## Compare appearances and layouts
 
-На Windows 10 Enterprise 2016 LTSB x64 (14393.2430) все три оконных примера в вариантах x64 и x86 запустились и штатно закрылись при масштабе 100%. Для предыдущих сборок каталога и очереди дополнительно проверялся масштаб 125%. Для x86 использовался WOW64. На этой же ВМ проверены установка, обновление и удаление тестового x64-приложения. Для 32-разрядной ОС и ARM64 результатов нет. Конкретное приложение потребует своей проверки с его зависимостями.
+![Gallery with Windows 11 styling](docs/gallery.png)
 
-Консольный пример прошёл все четыре режима для обеих архитектур в Windows 11 и в той же ВМ с Windows 10. Обе среды предоставляли AVX2. На физических компьютерах со старыми Intel и AMD пример пока не проверяли. В обеих средах удалось создать устройства Direct3D 11 в режимах Hardware и WARP. Скорость отрисовки конкретного приложения эта проверка не измеряет.
+Open [the local gallery](skills/rust-windows-ui-design/assets/gallery/index.html) in a modern browser after installation. GitHub displays the source. The interactive gallery is in Russian. The Rust applications do not require a browser.
 
-## Что нужно для дополнительных проверок
+- Compare [12 visual profiles](skills/rust-windows-ui-design/references/styles.md) across [10 independent layouts](skills/rust-windows-ui-design/references/layouts.md). Start with Windows Classic, XP, 7, 10, 11, macOS, Bootstrap, Tailwind CSS, Material, Minimal, Professional Dark or Paper. The names describe visual inspiration. They do not set the target OS, change system chrome or require a web runtime.
+- Use the [48 component patterns](skills/rust-windows-ui-design/references/components.md) to find a Win32 implementation path, behavior and acceptance check. The catalog is a reference for writing controls. It does not install a widget library.
+- Choose **Настроить** to change a color or radius. Export both themes to JSON and [validate the profile](skills/rust-windows-ui-design/references/tokens.md) before building a disposable copy of `style-lab` with it.
+- **Снимок Rust** shows actual 96 DPI captures of the example queue with the original profile. The layout selector controls the HTML study only. The [seven previous examples](skills/rust-windows-ui-design/assets/gallery/examples.html) remain available separately.
 
-| Задача | Среда |
+| Windows XP | Professional Dark |
 | --- | --- |
-| Прочитать инструкции и получить рекомендации | Codex с установленным навыком |
-| [Собрать x64 и x86](skills/rust-windows-development/references/targets.md) | Rust MSVC, нужные цели rustup, MSVC и Windows SDK. Для шаблона установщика нужен Inno Setup 7 |
-| [Сравнить импорты](skills/rust-windows-development/references/compatibility.md) | Python 3.10+, `pefile` и локальные DLL нужной версии и архитектуры для сравнения |
-| [Измерить CPU, память и дескрипторы](skills/rust-windows-development/references/performance.md) | Windows PowerShell 5.1 или PowerShell 7 на Windows, PID тестового процесса |
-| [Проверить контраст или сохранить снимок](skills/rust-windows-ui-design/references/verification.md) | Python 3.10+ без дополнительных библиотек для контраста. Для PNG нужен PowerShell на Windows с графическим сеансом |
-| [Подтвердить работу на 1607](skills/rust-windows-development/references/release.md) | Реальная или виртуальная Windows 10 нужной сборки. VirtualBox подходит, обязательной привязки к нему нет |
+| ![Windows XP](skills/rust-windows-ui-design/assets/previews/lab-xp-light.png) | ![Studio](skills/rust-windows-ui-design/assets/previews/lab-studio-dark.png) |
 
-Скрипты запускаются по необходимости. Установка навыка сама по себе не устанавливает компилятор, Python, системные библиотеки или виртуальную машину. Анализ импортов помогает найти несовместимость, а работоспособность проверяется запуском конкретной сборки на целевой ОС.
+## Verification and requirements
 
-[Проверки репозитория, сценарии испытаний и результаты](tests/README.md) · [Лицензия MIT](LICENSE) © 2026 sovenov
+All three GUI programs launched and closed on Windows 10 1607 x64 (14393.2430) at 100% scale as x64 and x86 processes. Earlier builds of the catalog and transfer queue were also checked at 125%. The x86 runs used WOW64. The example setup was installed, upgraded and uninstalled in the same guest. Native 32-bit Windows and ARM64 remain untested. Check each real application with its own dependencies.
+
+The console example passed all four cases on both architectures on Windows 11 and in the same 1607 guest. Both exposed AVX2. Physical older Intel and AMD systems remain untested. Both environments allowed D3D11 device creation with Hardware and WARP. The probe does not measure application rendering speed.
+
+- [Build and packaging](skills/rust-windows-development/references/targets.md) covers target toolchains and the optional Inno Setup 7 and VirtualBox workflows.
+- [Import analysis](skills/rust-windows-development/references/compatibility.md) uses Python 3.10+ and pefile. Reference DLLs must match the selected OS and architecture.
+- [Process sampling](skills/rust-windows-development/references/performance.md) and [window captures](skills/rust-windows-ui-design/references/verification.md) use PowerShell on Windows. The color audit needs only Python 3.10+.
+
+[Tests and coverage, in Russian](tests/README.md) · [MIT License](LICENSE) © 2026 sovenov
