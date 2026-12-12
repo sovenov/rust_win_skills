@@ -1,6 +1,6 @@
 # Rust Windows Skills
 
-[English](README.md) · **Русский**
+[English](README.md) · **Русский** · **[Открыть интерактивную галерею](https://sovenov.github.io/rust_win_skills/skills/rust-windows-ui-design/assets/gallery/)**
 
 **Rust Windows Development `1.0.0` · Rust Windows UI Design `1.0.0`**
 
@@ -143,14 +143,14 @@ $rust-windows-development $rust-windows-ui-design
 
 ## Как выбрать оформление
 
-Откройте [галерею интерфейсов](skills/rust-windows-ui-design/assets/gallery/index.html) из папки установленного навыка в современном браузере. Страница работает локально. На GitHub по ссылке открывается исходный код.
+Откройте [интерактивную галерею](https://sovenov.github.io/rust_win_skills/skills/rust-windows-ui-design/assets/gallery/) в браузере. Устанавливать навыки для просмотра не нужно. Для работы без интернета откройте `assets/gallery/index.html` в папке установленного навыка `rust-windows-ui-design`.
 
-![Галерея оформления, компоновок и компонентов](docs/gallery.png)
+[![Галерея оформления, компоновок и компонентов](docs/gallery.png)](https://sovenov.github.io/rust_win_skills/skills/rust-windows-ui-design/assets/gallery/)
 
 1. Выберите [стиль](skills/rust-windows-ui-design/references/styles.md) и [компоновку](skills/rust-windows-ui-design/references/layouts.md) независимо друг от друга. Попробуйте одну таблицу в оформлении Windows 7 и Windows 11. Сравните её в двух темах и при узком окне.
 2. В разделе «Компоненты» найдите нужный элемент по названию или Win32 API. Каждая из [48 карточек](skills/rust-windows-ui-design/references/components.md) описывает реализацию, ожидаемое поведение и проверку. Это справочник для разработки, готовую библиотеку виджетов устанавливать не нужно.
 3. Через «Настроить» измените цвет или радиус скругления. Скачайте JSON с обеими темами. [Инструкция по профилям](skills/rust-windows-ui-design/references/tokens.md) показывает, как проверить контраст и применить результат в копии Rust-примера.
-4. Переключитесь на «Снимок Rust», чтобы увидеть исходный профиль на реальной очереди. В разделе [«Ещё примеры»](skills/rust-windows-ui-design/assets/gallery/examples.html) сохранены семь предыдущих примеров.
+4. Переключитесь на «Снимок Rust», чтобы увидеть исходный профиль на реальной очереди. В разделе [«Ещё примеры»](https://sovenov.github.io/rust_win_skills/skills/rust-windows-ui-design/assets/gallery/examples.html) сохранены семь предыдущих примеров.
 
 | Группа | Профили |
 | --- | --- |
