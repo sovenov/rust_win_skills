@@ -1,4 +1,4 @@
-# Rust Windows Skills
+# Rust Windows Skills (for codex, claude code and other harness)
 
 **English** · [Русский](README.ru.md) · **[Open the interactive gallery](https://sovenov.github.io/rust_win_skills/skills/rust-windows-ui-design/assets/gallery/)**
 
