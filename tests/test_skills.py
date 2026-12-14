@@ -81,9 +81,11 @@ class Packages(unittest.TestCase):
         for skill in (UI, DEV):
             self.assertEqual((skill / "LICENSE").read_text(encoding="utf-8"), license_text)
         for doc in (ROOT / "README.md", ROOT / "README.ru.md", ROOT / "tests/README.md",
-                    ROOT / "tests/evaluation/README.md", ROOT / "tests/evaluation/RUBRIC.md"):
+                    ROOT / "tests/evaluation/README.md", ROOT / "tests/evaluation/RUBRIC.md",
+                    ROOT / "tests/evaluation/FOLLOWUP.md", ROOT / "tests/evaluation/RUBRIC-2.md",
+                    ROOT / "CHANGELOG.md", ROOT / "CHANGELOG.ru.md"):
             body = doc.read_text(encoding="utf-8")
-            if doc.parent == ROOT:
+            if doc.parent == ROOT and doc.name.startswith("README"):
                 self.assertIn("sovenov/rust_win_skills", body)
                 self.assertNotIn("OWNER/REPO", body)
                 other = "README.ru.md" if doc.name == "README.md" else "README.md"
@@ -100,6 +102,13 @@ class Packages(unittest.TestCase):
         for arm, total in (("control", 105), ("skill", 111)):
             self.assertIn(f"{arm} {total} / 120", result.stdout)
             self.assertIn(f"{total}/120", (report.parent / "README.md").read_text(encoding="utf-8"))
+
+    def test_followup(self):
+        report = ROOT / "tests/evaluation/followup.py"
+        result = subprocess.run([sys.executable, "-B", report], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for token in ("mean 192 of 240", "mean 212.5 of 240", "11 out of 288", "confirmed 16 of 16"):
+            self.assertIn(token, result.stdout)
 
     def test_gallery_resources(self):
         gallery = UI / "assets/gallery"

@@ -19,6 +19,8 @@ For a new project the Development skill assumes Windows 10 version 1607 (build 1
 - **Existing Rust project** · Reproduce the defect on the current revision. Keep the toolchain, renderer, project conventions and stored data intact during a [focused fix](skills/rust-windows-development/references/migration.md).
 - **Rewrite in Rust** · Use the [C#, Python, C++, Java and Node.js notes](skills/rust-windows-development/references/porting.md) to choose a boundary. Compare the original and new behavior on disposable inputs. [Record exact CLI output](skills/rust-windows-development/references/cli-parity.md), compare files and plan for rollback.
 - **Reference app without source** · [Reproduce the visible workflow](skills/rust-windows-ui-design/references/reproduction.md) from a working reference, screenshot or recording. Mark inferred behavior and verify keyboard actions, dimensions at matching DPI, selection and failure states.
+- **From a web mockup to a Rust window** · Keep the approved HTML, CSS, JavaScript, local assets and interaction states. Follow [HTML to Rust](skills/rust-windows-ui-design/references/html-to-rust.md) and [compare client captures](skills/rust-windows-ui-design/references/visual-checks.md). Open the [queue prototype](skills/rust-windows-ui-design/assets/html-reference/index.html) locally, switch theme and pause, then compare with the [Rust application](skills/rust-windows-ui-design/references/fixture.md).
+- **Shipping and maintenance** · Choose a [compatibility profile](skills/rust-windows-development/references/profiles.md), check [dependencies, PE protection and signing](skills/rust-windows-development/references/distribution.md), and retain the right [symbols and recovery evidence](skills/rust-windows-development/references/recovery.md).
 
 ## Install from GitHub in Codex
 
@@ -66,7 +68,27 @@ and metadata.version in SKILL.md. If verification fails, restore
 the backup. Report the commit, old and new versions and backup paths.
 ```
 
-To install a specific revision, replace `main` in the request with a published Git tag or commit SHA. Open a new Codex conversation after the update. If the old version still appears, restart Codex.
+Both versions remain **1.0.0**. Record the **full commit SHA** for reproducibility. Use a commit from the public repository instead of `main` in the request to pin the content. See [changes by revision](CHANGELOG.md).
+
+An optional [updater](tools/update_skills.py) is available from a **full, trusted Git clone** with Python 3.10+. Run in a fresh parent folder. The preview uses committed files, skips missing or identical skills, and stops before replacement on unknown content or local edits. Review its output before running the last command.
+
+```powershell
+git clone https://github.com/sovenov/rust_win_skills.git
+if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
+Set-Location -LiteralPath ./rust_win_skills -ErrorAction Stop
+$revision = git rev-parse HEAD
+if ($LASTEXITCODE -ne 0) { throw 'Unknown revision' }
+python tools/update_skills.py --ref $revision
+if ($LASTEXITCODE -ne 0) { throw 'Preview failed' }
+```
+
+After reviewing the preview, run the following in the same session.
+
+```powershell
+python tools/update_skills.py --ref $revision --apply
+```
+
+Use `--skill rust-windows-ui-design` or `--skill rust-windows-development` on both commands to select one. The default directory is `$CODEX_HOME/skills` or `~/.codex/skills`. For other folder installations pass `--skills-dir <directory>`. Close other writers. Keep the backups under `skill-backups` beside the skills directory. If interrupted, keep both copies and restore the saved whole folder before restarting. Open a new conversation after updating. Restart Codex if needed.
 
 ## Install and update in Claude Code
 
@@ -93,6 +115,8 @@ Open a new regular Claude Code session and try `/rust-windows-development` or `/
 To update, get a fresh checkout in another directory. Compare each installed folder with the same revision of the repository, even when both versions say `1.0.0`. Preserve local edits and back up the old folders outside all skill directories. Once the destinations are clear, copy the complete folders, including `.cargo`. Check each `SKILL.md` and command in a new session. Restore the backups if verification fails.
 
 ## Example prompts
+
+> Rebuild the attached HTML/CSS/JS prototype as a native Rust app for Windows 10 1607. Keep the client layout, keyboard flow, error handling and breakpoints. Compare the reference and implementation at 100% and 125% with Russian content. Show the differences.
 
 ```text
 $rust-windows-development Investigate why this app exits before showing a
@@ -199,7 +223,9 @@ Explore the [interactive gallery](https://sovenov.github.io/rust_win_skills/skil
 
 Rust 1.88.0 and 1.100.0 MSVC each built the seven examples for x64 and x86. In an administrator session on Windows 10 1607 x64 (14393.2430), all 14 staged binaries matched their hashes and passed 20 checks at 100% scale. The x86 runs used WOW64. The tray test used a simulated callback. Earlier catalog and queue builds were also checked at 125%. The example setup was installed, upgraded and uninstalled in the same guest. Native 32-bit Windows, ARM64 and standard-user testing on this guest remain open.
 
-In [60 Codex trials](tests/evaluation/README.md), providing selected skill text scored 111/120 versus 105/120 without it. Four tasks improved, five tied and a Python port regressed. Later guidance addresses the failures. The trial did not measure those edits or automatic skill activation.
+The [first comparison](tests/evaluation/README.md) used **60 answers total**, 30 per condition. The [follow-up](tests/evaluation/FOLLOWUP.md) used **120 answers total**, 60 per condition. The latter scored 212.5/240 with selected text and 192/240 without it, averaging two blind passes for written responses. The SQLite cutover case regressed. The separate discovery exercise matched all 16 expected selections in a controlled fixture. Results cover a fixed prompt set and an earlier snapshot of these instructions.
+
+A separate Linux QEMU test exercised the same CPU selection code on three emulated processors including two without AVX2. The offline HTML sample produced 60 browser captures. In 20 matched pairs on Windows at 96 DPI, all six anchors per pair matched exactly. Pixel differences remained visible in text and painted shapes. See [checks and limitations](tests/README.md).
 
 The CPU dispatch example passed all four cases on both architectures on Windows 11 and in the same 1607 guest. Both exposed AVX2. Physical older Intel and AMD systems remain untested. Both environments allowed D3D11 device creation with Hardware and WARP. The probe does not measure application rendering speed.
 
