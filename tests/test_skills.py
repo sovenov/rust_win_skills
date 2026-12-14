@@ -102,7 +102,7 @@ class Packages(unittest.TestCase):
                 path = (gallery / resource).resolve()
                 self.assertTrue(path.is_relative_to(UI / "assets") and path.is_file(), path)
         previews = UI / "assets/previews"
-        required = {"catalog", "catalog-menu"}
+        required = {"catalog", "catalog-menu", "system-colors"}
         required.update("study-" + name for name in ["fluent", "professional", "studio", "compact", "dashboard"])
         for layout in ("wide", "compact"):
             required.update(layout + "-" + state for state in ["light", "dark", "paused", "dark-paused"])
@@ -137,8 +137,8 @@ class StyleProfiles(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         bundle = (UI / "assets/gallery/data.js").read_text(encoding="utf-8")
         data = json.loads(bundle.split("const DESIGN = ", 1)[1].strip().removesuffix(";"))
-        self.assertEqual(len(data["components"]), 48)
-        self.assertEqual(len({c["group"] for c in data["components"]}), 6)
+        self.assertEqual(len(data["components"]), 56)
+        self.assertEqual(len({c["group"] for c in data["components"]}), 7)
         self.assertEqual({p["id"] for p in data["profiles"]},
                          {"classic", "xp", "win7", "win10", "win11", "macos", "bootstrap",
                           "tailwind", "material", "minimal", "studio", "paper"})

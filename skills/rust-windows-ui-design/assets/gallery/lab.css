@@ -204,3 +204,21 @@ h2{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:1.5px;
   button[aria-pressed=true],nav a[aria-current],#app button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
   #app button:focus-visible{outline:2px dashed ButtonText;outline-offset:-4px}
 }
+
+/* Keep both native captures at the same scale and preserve links to full size. */
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;width:100%}
+#pair figure{margin:0;min-width:0;text-align:center}
+#pair figcaption{font-size:15px;font-weight:600;margin-bottom:10px}
+#pair a{display:block;margin:auto;max-width:568px;cursor:zoom-in}
+#pair img{width:100%;display:block;box-shadow:0 4px 16px #1e355022}
+@media(max-width:800px){#pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.segment button{padding-inline:8px}}
+/* Sample contrast scheme for the mockup only. Windows forced colors still win. */
+#app.high{--paper:#000!important;--surface:#000!important;--ink:#fff!important;
+  --muted:#fff!important;--accent:#ffed61!important;--on_accent:#000!important;
+  --pressed:#9bffff!important;--tint:#132e44!important;--line:#fff!important;
+  --outline:#fff!important;--track:#464646!important;--danger:#ffaaaa!important;
+  --success:#a5ffb8!important;color-scheme:dark}
+#app.high :focus-visible{outline:3px dashed #8cf;outline-offset:-4px}
+#app.high [aria-pressed=true],#app.high .selected{box-shadow:inset 0 0 0 2px var(--accent)}
+#app.high .cap{background:var(--paper);color:var(--ink)}

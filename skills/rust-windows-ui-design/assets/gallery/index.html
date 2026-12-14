@@ -15,7 +15,7 @@
   <div class="brand"><img src="../icon.svg" alt="" width="32" height="32">Rust Windows UI Design</div>
   <nav aria-label="Разделы">
     <a href="#styles" id="styles-link">Стили</a>
-    <a href="#components" id="components-link">Компоненты <span>48</span></a>
+    <a href="#components" id="components-link">Компоненты <span id="component-count">56</span></a>
     <a href="examples.html">Ещё примеры ↗</a>
   </nav>
 </header>
@@ -31,13 +31,16 @@
       <div class="segment" aria-label="Вид примера" role="group">
         <button type="button" id="mock" aria-pressed="true">Макет</button>
         <button type="button" id="rust" aria-pressed="false">Снимок Rust</button>
+        <button type="button" id="compare" aria-pressed="false">Сравнить</button>
       </div>
     </div>
     <p class="sub" id="description"></p>
     <div class="controls flex">
       <label id="layout-label">Компоновка <select id="layout"></select></label>
       <span id="native-info" hidden>Win32 · 96 DPI · окно очереди</span>
+      <label id="second-label" hidden>Второй стиль <select id="second"></select></label>
       <div class="tools">
+        <button type="button" aria-pressed="false" id="high">Высокий контраст</button>
         <button type="button" aria-pressed="false" id="narrow"><span aria-hidden="true">▯</span> Узкое окно</button>
         <button type="button" aria-pressed="false" id="dark"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M16.5 12A7 7 0 0 1 8 3.5 7 7 0 1 0 16.5 12Z" fill="none" stroke="currentColor" stroke-width="1.65"/></svg>Тёмная тема</button>
       </div>
@@ -47,6 +50,10 @@
         <section id="app" aria-label="Интерактивный макет"></section>
       </div>
       <img id="actual" hidden alt="">
+      <div id="pair" hidden>
+        <figure><figcaption id="first-name"></figcaption><a id="first-link" target="_blank" rel="noopener"><img id="first-shot" alt=""></a></figure>
+        <figure><figcaption id="second-name"></figcaption><a id="second-link" target="_blank" rel="noopener"><img id="second-shot" alt=""></a></figure>
+      </div>
     </div>
     <p id="guidance" class="sub"></p>
     <div id="tokens">

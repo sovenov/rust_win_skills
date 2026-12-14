@@ -31,6 +31,10 @@ Exit 0 means the specified checks passed, 1 indicates failed color pairs, 2 indi
 
 Use a typed immutable theme value per window. Resolve style and light/dark choice separately. On change rebuild the resources affected by color, type or DPI, remeasure when dimensions changed and repaint the controls. Preserve focus, scroll, input, selection and pending operations. Use system colors for high contrast even when a branded profile is selected. A separate high-contrast workflow is required for the illustrative painted rows.
 
+## Compare the shipped looks
+
+In the offline gallery, choose **Сравнить** to put two original Rust captures side by side. Pick the first style on the left, the second in the dropdown and switch both themes together. Each caption links to the unscaled PNG through its image. These captures use the same paused data and exclude custom edits. **Высокий контраст** previews an illustrative palette in the interactive mockup. It preserves edited tokens and hides export until you leave the preview. Test actual system colors and native keyboard behavior in the running application.
+
 ## Native style lab
 
 Follow [the example prerequisites](fixture.md). Copy the **entire** `assets/transfer-queue` folder including `.cargo` to a fresh working directory. In the copy run:

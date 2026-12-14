@@ -1,6 +1,6 @@
 # Component index for Rust desktop apps
 
-Use the relevant group when shaping a control. The names and Win32 implementation hints are searchable in English. The Russian instructions also feed the [interactive component index](../assets/gallery/index.html). Prefer an existing toolkit equivalent with the same semantics. These are patterns and acceptance checks. They are not 48 prebuilt Rust widgets.
+Use the relevant group when shaping a control. The names and Win32 implementation hints are searchable in English. The Russian instructions also feed the [interactive component index](../assets/gallery/index.html). Prefer an existing toolkit equivalent with the same semantics. The index describes design patterns and acceptance checks for implementing controls in the target application.
 
 A native class, message or style in this index is a starting point. Confirm the exact feature flags, ownership, minimum client, notifications and keyboard behavior in the [Windows control library](https://learn.microsoft.com/en-us/windows/win32/controls/individual-control-info) and the project's locked bindings. For common controls check initialization and [activation of visual styles](https://learn.microsoft.com/en-us/windows/win32/controls/cookbook-overview). For composed controls preserve the accessible name, role, state, bounds, keyboard action and event notifications. See [Windows rendering](windows.md) and [verification](verification.md).
 
@@ -81,3 +81,16 @@ A native class, message or style in this index is a starting point. Confirm the 
 | InfoBar | Полоса сообщения | STATIC + recovery action | Свяжите сообщение с его областью. Сохраните ошибку до исправления или явного закрытия. | Повторите ошибку. Полоса обновляется на месте и не отодвигает основное действие за край. |
 | ToolTip | Подсказка | TOOLTIPS_CLASSW | Добавьте пояснение или полный обрезанный текст. Дайте тот же смысл пользователю клавиатуры. | Проверьте привязку при смене DPI, закрытие по Esc и чтение без наведения. |
 | EmptyState | Пустое состояние | Heading + next action | Разведите первый запуск, пустую выдачу и сбой загрузки. Предложите соответствующее действие. | Сравните пустую коллекцию, фильтр без совпадений и ошибку. Проверьте восстановление выбора. |
+
+## Desktop workflows / Рабочие сценарии
+
+| Component | Элемент | Win32 or composition | Поведение | Проверка |
+| --- | --- | --- | --- | --- |
+| NotificationArea | Значок в трее | Shell_NotifyIconW · NOTIFYICON_VERSION_4 | Обеспечьте доступ с клавиатуры, отдельную команду выхода и восстановление после перезапуска оболочки. | Откройте окно через клавиатуру. Проверьте выход через меню и отсутствие второго значка. |
+| DropTarget | Область перетаскивания | IDropTarget · RegisterDragDrop | Покажите принимаемые типы и операцию. Сохраните выбор через обычный диалог как альтернативу. | Перетащите неподдерживаемый формат и отмените через Esc. Прежние данные должны сохраниться. |
+| FilterChips | Активные фильтры | Group of named toggle buttons | Покажите все действующие ограничения. Дайте снять один фильтр или сбросить их вместе. | Снимите последнюю метку клавиатурой. Фокус остаётся у фильтров, счётчик обновляется. |
+| DocumentTabs | Вкладки документов | WC_TABCONTROLW + document IDs | Связывайте вкладку с документом по идентификатору. Покажите изменения и дайте отменить закрытие. | Откройте два одноимённых файла из разных папок. Отмените закрытие изменённого файла и сверьте содержимое. |
+| CompareView | Сравнение версий | Synchronized panes + named differences | Сохраняйте соответствие строк по смыслу, поддержите переход по отличиям и текстовые подписи. | Сравните списки с одной вставкой. Следующие совпадающие строки должны остаться связанными. |
+| ConflictResolver | Разрешение конфликта | Modal + version preview | Различайте исходную, локальную и новую версии. Перед записью покажите выбранный результат. | Отмените замену. Проверьте, что ни одна версия не потеряна и фокус возвращён в документ. |
+| ImportWizard | Мастер переноса | Step pages + dry run | Сначала покажите источник, проверенные записи, ошибки и место назначения. Отделите проверку от записи. | Вернитесь на шаг назад и повторите перенос. Проверьте отсутствие дубликатов и сохранность исходника. |
+| UndoHistory | История изменений | Command stack + undo and redo actions | Назовите следующую операцию отмены. Правильно отмечайте точку последнего сохранения. | Сохраните, измените и отмените. Проверьте признак изменений и недоступность повтора после новой правки. |

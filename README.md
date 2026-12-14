@@ -139,8 +139,9 @@ cargo run --locked --release --bin style-lab -- --style=win7 --paused
 Explore the [interactive gallery](https://sovenov.github.io/rust_win_skills/skills/rust-windows-ui-design/assets/gallery/) in your browser without installing either skill. The gallery is in Russian. For offline use, open `assets/gallery/index.html` in the installed `rust-windows-ui-design` folder. The Rust applications do not require a browser.
 
 - Compare [12 visual profiles](skills/rust-windows-ui-design/references/styles.md) across [10 independent layouts](skills/rust-windows-ui-design/references/layouts.md). Start with Windows Classic, XP, 7, 10, 11, macOS, Bootstrap, Tailwind CSS, Material, Minimal, Professional Dark or Paper. The names describe visual inspiration. They do not set the target OS, change system chrome or require a web runtime.
-- Use the [48 component patterns](skills/rust-windows-ui-design/references/components.md) to find a Win32 implementation path, behavior and acceptance check. The catalog is a reference for writing controls. It does not install a widget library.
+- Use the [56 component patterns](skills/rust-windows-ui-design/references/components.md) to find a Win32 implementation path, behavior and acceptance check. The catalog is a reference for writing controls. It does not install a widget library.
 - Choose **Настроить** to change a color or radius. Export both themes to JSON and [validate the profile](skills/rust-windows-ui-design/references/tokens.md) before building a disposable copy of `style-lab` with it.
+- **Сравнить** compares two real Rust captures side by side in the same theme. **Высокий контраст** previews a contrast scheme in the mockup without changing exported colors.
 - **Снимок Rust** shows actual 96 DPI captures of the example queue with the original profile. The layout selector controls the HTML study only. The [seven previous examples](https://sovenov.github.io/rust_win_skills/skills/rust-windows-ui-design/assets/gallery/examples.html) remain available separately.
 
 | Windows XP | Professional Dark |

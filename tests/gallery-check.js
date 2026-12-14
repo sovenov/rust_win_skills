@@ -53,8 +53,24 @@ async page => {
     }
   }
   expect(captures.size===24,"Missing native captures");
+  await click("#compare");
+  await find("#second").selectOption("win7");
+  await click('[data-id="win11"]');
+  for(const mode of ["light","dark"]){
+    const shots=await find("#pair img").evaluateAll(async nodes=>Promise.all(nodes.map(async img=>{
+      await img.decode();
+      return img.src===img.parentElement.href && img.src.split("/").pop();
+    })));
+    expect(shots.join()===["lab-win11-"+mode+".png","lab-win7-"+mode+".png"].join(),"Paired previews "+mode);
+    await click("#dark");
+  }
   await click("#mock");
   await choose("detail");
+  await click("#high");
+  expect(await find("#app").evaluate(node=>getComputedStyle(node).backgroundColor==="rgb(0, 0, 0)"),"High contrast preview");
+  expect(await find("#tokens").isHidden() && await find("#dark").isDisabled(),"Contrast mode hides export");
+  await click("#high");
+  expect(await find("#tokens").isVisible() && await find("#dark").isEnabled(),"Restore editable theme");
   await click('[data-scene="2"]');
   await click('[data-id="win7"]');
   expect(await find("#app h3").innerText()==="Сосны в тумане","Selection lost on restyle");
@@ -95,7 +111,7 @@ async page => {
   await find("#cards summary").first().click();
   expect(await find("#cards code").isVisible(),"Component details");
   await find("#lookup").fill("");
-  expect(await find("#cards details").count()===48,"Component count");
+  expect(await find("#cards details").count()===56,"Component count");
   await click("#styles-link");
   await page.setViewportSize({width:375,height:850});
   for (const layout of layouts){

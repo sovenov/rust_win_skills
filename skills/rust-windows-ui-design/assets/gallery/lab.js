@@ -1,6 +1,7 @@
 "use strict";
 const {profiles,components,pairs}=DESIGN;
 let profile, mode="light", native=false, narrow=false, changed=false, group="Все";
+let comparing=false, high=false;
 const roles={paper:"Фон",surface:"Поверхность",ink:"Текст",muted:"Подпись",accent:"Акцент",on_accent:"На акценте",pressed:"Нажатие",tint:"Выделение",line:"Разделитель",success:"Успех",track:"Дорожка",outline:"Контур",danger:"Ошибка"};
 function luminance(hex){
   const v=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
@@ -33,19 +34,41 @@ function paint(){
   el("guidance").textContent=native?
     "Исходные параметры профиля · состояние «Пауза». Окно и меню рисует Windows. Изменения в редакторе относятся только к макету.":
     layouts[el("layout").value][1];
+  el("high").hidden=native;
+  el("dark").disabled=high&&!native;
+  app.classList.toggle("high",high&&!native);
+  if(high&&!native){
+    el("guidance").textContent="Учебная контрастная палитра. В Windows используйте системные цвета. Исходная тема и ваши настройки сохранены.";
+  }
   el("layout-label").hidden=native;
-  el("native-info").hidden=!native;
   el("narrow").hidden=native;
-  el("tokens").hidden=native;
+  el("tokens").hidden=native||high;
   el("sizing").hidden=native;
   el("sizing").classList.toggle("narrow",narrow);
-  el("actual").hidden=!native;
-  if(native){
+  el("actual").hidden=!native||comparing;
+  el("pair").hidden=!comparing;
+  el("second-label").hidden=!comparing;
+  el("native-info").hidden=!native||comparing;
+  if(comparing){
+    el("heading").textContent="Сравнение стилей";
+    el("description").textContent="Два снимка одного окна Rust при 96 DPI. Выберите первый стиль в списке оформления.";
+    el("guidance").textContent="Тема меняется для обоих окон. Нажмите на снимок, чтобы открыть его в исходном размере.";
+    if(el("second").value===profile.id)el("second").value=profile.id==="classic"?"win11":"classic";
+    for(const option of el("second").options)option.disabled=option.value===profile.id;
+    const other=profiles.find(p=>p.id===el("second").value);
+    for(const [prefix,p] of [["first",profile],["second",other]]){
+      const shot=el(prefix+"-shot");
+      shot.src="../previews/lab-"+p.id+"-"+mode+".png";
+      shot.alt=p.name+" · "+(mode==="light"?"светлая тема":"тёмная тема")+" · открыть оригинал";
+      el(prefix+"-link").href=shot.src;
+      el(prefix+"-name").textContent=p.name;
+    }
+  }else if(native){
     el("actual").src="../previews/lab-"+profile.id+"-"+mode+".png";
     el("actual").alt=profile.name+" · "+(mode==="light"?"светлая тема":"тёмная тема");
     el("heading").textContent=profile.name;
   }
-  for(const [name,active] of Object.entries({dark:mode==="dark",narrow,rust:native,mock:!native})){
+  for(const [name,active] of Object.entries({dark:mode==="dark",narrow,rust:native&&!comparing,mock:!native,compare:comparing,high})){
     el(name).setAttribute("aria-pressed",String(active));
   }
   for(const b of el("profiles").children){
@@ -106,7 +129,9 @@ function route(){
   }
   window.scrollTo(0,0);
 }
+el("component-count").textContent=components.length;
 for(const p of profiles){
+  el("second").add(new Option(p.name,p.id));
   const b=document.createElement("button");
   b.dataset.id=p.id;
   const text=document.createElement("span");
@@ -127,8 +152,11 @@ el("layout").onchange=()=>{
   state.closed=false;state.minimized=false;state.step=0;state.help=false;
   renderApp();paint();
 };
-el("mock").onclick=()=>{native=false;paint();};
-el("rust").onclick=()=>{native=true;paint();};
+el("mock").onclick=()=>{native=false;comparing=false;paint();};
+el("rust").onclick=()=>{native=true;comparing=false;paint();};
+el("compare").onclick=()=>{native=true;comparing=true;paint();};
+el("second").onchange=paint;
+el("high").onclick=()=>{high=!high;paint();};
 el("dark").onclick=()=>{mode=mode==="dark"?"light":"dark";paint();};
 el("narrow").onclick=()=>{narrow=!narrow;state.zoom=false;el("sizing").classList.remove("zoom");paint();};
 el("tune").onclick=()=>{
