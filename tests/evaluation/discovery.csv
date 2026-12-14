@@ -1,0 +1,17 @@
+id,language,expected,requested,confirmed,model,prompt_sha256
+select01,en,D,D,D,gpt-6.2-sol,15ac4cbe371733cf3b623457655e313a53102954dcd4045c09ddbad9639021d4
+select02,ru,D,D,D,gpt-6.2-sol,f866efeaa7ee20c6d1df2cad6954f360e29be127dc3932e3cd612173d3f65190
+select03,en,D,D,D,gpt-6.2-sol,bf1933258723ea4ca2f24935acd29a8ca7cbeb7862ead4add339ccce82b29e68
+select04,ru,D,D,D,gpt-6.2-sol,9257d7d0b625806f92496ea32f30f28f1b847fcfa6bac7d0bac0788b85ecf330
+select05,en,U,U,U,gpt-6.2-sol,ca746ff98d7751606eba36ed144eda838ca09510b65d8f81365c2a29cd0062fd
+select06,ru,U,U,U,gpt-6.2-sol,c83932322d76d1a51e564e35dd1dc5d272e3557166260d98058749a07641d094
+select07,en,U,U,U,gpt-6.2-sol,ddd04949473300b8103dbfcc5c034db536cd9e90bcd90d92ff6642c41cee6862
+select08,ru,U,U,U,gpt-6.2-sol,0328119063d59ee0e47eeb3bf950b941e10f03d72c3864d2735a1dc8f059766d
+select09,en,DU,DU,DU,gpt-6.2-sol,f56ca89269c3e406491541eccf4307820f2cc353f324b2861e95a13606cb00f1
+select10,ru,DU,DU,DU,gpt-6.2-sol,84c10cbeece5ed3ff1dbb218dc1ae71ebead3be11d7106e533d14d80f16d9878
+select11,en,DU,DU,DU,gpt-6.2-sol,51bdeac485aa665d1027f8c1c89dd61a1fc480d9dcb8ca944f46f137ab1458e5
+select12,ru,DU,DU,DU,gpt-6.2-sol,463cbe763f7a6b6bed6f3cbc6bab24f3e46582a54496bd18e8da9d01bb3a43dd
+select13,en,,,,gpt-6.2-sol,c559fc9534addd4bab5c6c436e88f42b50720a37e097a4c92a1af8dfd8a70556
+select14,ru,,,,gpt-6.2-sol,5e87f6d7d0cef19b6f852a67f70a52a479f7aab6ab098ef79ea79523e8d5e84e
+select15,en,,,,gpt-6.2-sol,5556140b36e08b1a378c20f37e2c6481bdbcc49946aa879492ef993a1da03b70
+select16,ru,,,,gpt-6.2-sol,97487590bbb837d9c31a56ca789e82bba993322e5de13bcbc6f22887cf207229

@@ -1,5 +1,7 @@
 # Paired evaluation of the Rust Windows skills
 
+See the separate [120-answer follow-up, independent grading and discovery tests](FOLLOWUP.md).
+
 On 14 December 2026, 60 fresh Codex sessions answered ten fixed tasks. Each task had three runs per condition and four binary criteria per run. Providing selected skill text scored **111/120**, against **105/120** without that text. Four tasks improved, five tied and one regressed. These are points on a small, project-specific [rubric](RUBRIC.md). No general improvement percentage follows from them.
 
 | Task | Control / 12 | With skill text / 12 | What separated the answers |

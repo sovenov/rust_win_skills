@@ -1,6 +1,7 @@
 """Prepare or run paired Codex trials. No model calls without --run."""
 
 import argparse
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
@@ -23,7 +24,7 @@ def schedule(seed=14393):
     return {f"{index:02d}": entry for index, entry in enumerate(result, 1)}
 
 
-def run(index, trial, output, cli):
+def run(index, trial, output, cli, *, model=None, message=None):
     task, repeat, treatment = trial
     target = output / (index + ".json")
     if target.exists():
@@ -35,12 +36,16 @@ def run(index, trial, output, cli):
                 "--disable", "memories", "--disable", "shell_tool", "--disable", "skill_search",
                 "--disable", "multi_agent", "-c", 'web_search="disabled"',
                 "-c", 'model_reasoning_effort="medium"', "--json"]
+        if model:
+            args.extend(["--model", model])
+        if message is None:
+            message = prompt(task, treatment)
         if task == "08-reference":
             args.extend(["--image", str(UI / "assets/previews/catalog.png")])
         start = time.monotonic()
-        result = subprocess.run([*args, "-"], input=prompt(task, treatment), cwd=folder,
+        result = subprocess.run([*args, "-"], input=message, cwd=folder,
                                 text=True, encoding="utf-8", errors="replace",
-                                capture_output=True, timeout=240)
+                                capture_output=True, timeout=720 if model else 240)
         elapsed = round(time.monotonic() - start, 2)
         if result.returncode:
             raise RuntimeError(f"trial {index} failed, inspect local diagnostics: "
@@ -56,6 +61,8 @@ def run(index, trial, output, cli):
             raise RuntimeError(f"incomplete trial or unexpected tools: {index}, {str(diagnostics)[:380]}")
         answer = {"id": index, "task": task, "answer": messages[-1],
                   "elapsed_s": elapsed, "usage": done[0]["usage"]}
+        if model:
+            answer.update(model=model, prompt_sha256=hashlib.sha256(message.encode()).hexdigest())
         with target.open("x", encoding="utf-8") as file:
             json.dump(answer, file, ensure_ascii=False, indent=2)
         print(f"finished {index} {task} {elapsed}s", flush=True)

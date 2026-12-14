@@ -80,13 +80,13 @@ def tasks():
     }
 
 
-def prompt(task, treatment):
-    question, groups = tasks()[task]
+def prompt(task, treatment, *, bank=None, reader=read):
+    question, groups = (tasks() if bank is None else bank)[task]
     references = []
     if treatment:
         for skill, names in groups.items():
             for path in [skill / "SKILL.md", *(skill / "references" / (ref + ".md") for ref in names)]:
-                references.append(path.name + "\n" + read(path))
+                references.append(path.name + "\n" + reader(path))
     instructions = (
         "Independent offline exercise. Work only from this message and any attached image. "
         "Do not use tools, external information or previous conversations. Do not perform any actions. "
