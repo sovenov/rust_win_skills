@@ -14,6 +14,20 @@ function Invoke-CheckedPython([string[]]$Arguments) {
     & $Python -B @Arguments
     if ($LASTEXITCODE -ne 0) {throw "Failed $($Arguments[0])"}
 }
+$ordered = Join-Path $dev 'assets/ordered-import.rs'
+$sampleDir = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N')))
+$orderedTest = Join-Path $sampleDir 'ordered-test.exe'
+try {
+    & rustfmt --edition 2021 --check $ordered
+    if ($LASTEXITCODE) {throw 'Ordered import formatting'}
+    & rustc --edition 2021 -D warnings --test $ordered -o $orderedTest
+    if ($LASTEXITCODE) {throw 'Ordered import build'}
+    & $orderedTest
+    if ($LASTEXITCODE) {throw 'Ordered import test'}
+} finally {
+    if (Test-Path -LiteralPath $orderedTest) {Remove-Item -LiteralPath $orderedTest}
+    if (-not (Get-ChildItem -LiteralPath $sampleDir.FullName -Force)) {Remove-Item -LiteralPath $sampleDir.FullName}
+}
 $starts=@(& "$dev/scripts/Test-RustTargets.ps1" -Project "$dev/assets/windows-starters" @opts)
 $demos=@(& "$dev/scripts/Test-RustTargets.ps1" -Project "$ui/assets/transfer-queue" @opts)
 $cpu=@(& "$dev/scripts/Test-RustTargets.ps1" -Project "$dev/assets/cpu-dispatch" @opts)
