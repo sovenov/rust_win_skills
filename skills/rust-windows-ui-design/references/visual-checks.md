@@ -27,6 +27,8 @@ python scripts/compare_ui.py D:\qa\web\wide-light@1.png D:\qa\wide-light.png --d
 python scripts/compare_ui.py D:\qa\web\wide-light@1.png D:\qa\wide-light.png --layout D:\qa\web\wide-light@1.json D:\qa\wide-light.png.json --anchors '#theme' '#action' --max-ratio 1
 ```
 
+Add `--report D:\qa\review.html` for an offline [split view](../assets/comparison.html) with an opacity slider, original images, difference mask and measurements. Open the generated report, not its unfilled template. It embeds both captures and selected selectors. Treat it as sensitive and keep it out of the public repository.
+
 Exit 0 meets the selected thresholds, 1 means differences exceed them, 2 means invalid evidence or inputs. Channel tolerance, maximum fraction of changed pixels and geometry slack default to zero. White pixels in the difference mask mark any channel beyond tolerance. Use `--region X Y W H` for a physical-pixel crop of both equal-size inputs. Bounds in the report are relative to that crop. No resizing, registration, text masking or arbitrary exclusions. Compare stable repeated captures first. Set any justified thresholds before evaluating new changes and retain exact measurements. Report the largest affected regions and all geometry or text failures even if the total fraction is small. Never update expected images as part of a failing comparison.
 
 Finally replay actions using mouse and keyboard. Check order, selection, focus, accessible names, values, enabled state, real persistence and error recovery. Include the exact configurations tested and remaining differences in the handoff.

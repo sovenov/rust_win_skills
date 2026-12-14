@@ -1,5 +1,7 @@
 """Compare matched client PNGs and optional CSS and native geometry. No resampling or automatic masks."""
 import argparse
+import base64
+import io
 import json
 import math
 from pathlib import Path
@@ -55,6 +57,19 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def write_report(path, result, pair, mask):
+    template = (Path(__file__).resolve().parents[1] / "assets/comparison.html").read_text(encoding="utf-8")
+    for key, image in zip(("REFERENCE", "ACTUAL", "CHANGES"), [*pair, mask]):
+        data = io.BytesIO()
+        # Encode only visible pixels in the measured region, never paths or file metadata.
+        copy = image.convert("RGBA")
+        copy.info.clear()
+        copy.save(data, format="PNG")
+        template = template.replace("@@" + key + "@@", base64.b64encode(data.getvalue()).decode("ascii"))
+    with path.open("x", encoding="utf-8") as f:
+        f.write(template.replace("@@STATS@@", json.dumps(result).replace("<", "\\u003c")))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
@@ -66,6 +81,7 @@ def main():
     parser.add_argument("--max-ratio", type=float, default=0, help="allowed fraction of different pixels")
     parser.add_argument("--region", nargs=4, type=int, metavar=("X", "Y", "W", "H"))
     parser.add_argument("--diff", type=Path, help="new black/white PNG, white means different")
+    parser.add_argument("--report", type=Path, help="new standalone HTML comparison containing both images")
     args = parser.parse_args()
     if not 0 <= args.max_ratio <= 1 or (args.anchors or args.slack) and not args.layout:
         parser.error("invalid ratio or layout options")
@@ -77,7 +93,8 @@ def main():
             if min(left, top) < 0 or min(w, h) < 1 or left+w > actual.width or top+h > actual.height:
                 raise ValueError("region outside image")
             box = (left, top, left+w, top+h)
-            result, mask = difference(expected.crop(box), actual.crop(box), args.tolerance)
+            pair = (expected.crop(box), actual.crop(box))
+            result, mask = difference(*pair, args.tolerance)
             result.update(region=box, tolerance=args.tolerance, max_ratio=args.max_ratio)
             if args.layout:
                 css, native = map(load, args.layout)
@@ -89,6 +106,8 @@ def main():
                     raise ValueError("reference viewport does not match client PNG")
                 result.update(checked=list(css["elements"]), slack=args.slack,
                               issues=layout(css, native, args.slack))
+            if args.report:
+                write_report(args.report, result, pair, mask)
             if args.diff:
                 with args.diff.open("xb") as out:
                     mask.save(out, "PNG")

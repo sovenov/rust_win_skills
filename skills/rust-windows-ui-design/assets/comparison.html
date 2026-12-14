@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Reference and implementation</title>
+<style>
+:root { color-scheme:dark; font:15px/1.5 "Segoe UI",sans-serif; color:#e4e9e8; background:#111615 }
+* { box-sizing:border-box }
+body { margin:0 }
+main { margin:0 auto; max-width:1150px; padding:clamp(16px,5vw,54px) }
+header,.toolbar,.readout { display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(24px,4vw,36px); font-weight:600; line-height:1.2; letter-spacing:-.03em }
+h2 { font-size:17px; font-weight:600; margin-top:22px }
+header p,small,.readout { color:#a7b8b3; font-size:14px }
+#verdict { color:#f0c57a; font-weight:600 }
+#verdict.pass { color:#a3e3c5 }
+.toolbar { border-top:1px solid #36423e; margin-top:24px; padding:18px 0 }
+nav { display:flex; flex-wrap:wrap; gap:5px }
+button { font:inherit; font-size:14px; border:1px solid #42504b; background:#202927; color:inherit;
+  border-radius:5px; padding:7px 13px; cursor:pointer }
+button[aria-pressed="true"] { background:#a3e3c5; color:#0c2219; border-color:transparent; font-weight:600 }
+button:hover { border-color:#a3e3c5 }
+:focus-visible { outline:2px solid #ffdc87; outline-offset:3px }
+#outer { overflow:auto; background:#0b0e0e; border:1px solid #39423f; max-height:72vh; padding:24px }
+#stage { display:grid; margin:auto; position:relative; isolation:isolate }
+img { grid-area:1 / 1; max-width:none; display:block }
+[hidden] { display:none!important }
+#edge { position:absolute; top:0; bottom:0; width:2px; background:#ed7343; box-shadow:0 0 0 1px #0007; pointer-events:none }
+#slide { display:flex; align-items:center; gap:12px; margin:16px 0 }
+input { flex:1; min-width:30px; accent-color:#a3e3c5 }
+.readout { padding:15px 0; margin-top:12px; border-block:1px solid #36423e; font-variant-numeric:tabular-nums }
+details { margin-top:12px }
+summary { cursor:pointer }
+pre { overflow:auto; font-size:13px }
+</style>
+<main>
+  <header><div><h1>Reference and implementation</h1><p>Client area · original image dimensions</p></div><strong id="verdict"></strong></header>
+  <div class="toolbar">
+    <nav aria-label="Compare images">
+      <button data-view="split">Split</button><button data-view="overlay">Overlay</button>
+      <button data-view="reference">Reference</button><button data-view="actual">Implementation</button>
+      <button data-view="changes">Difference</button>
+    </nav>
+    <small id="size"></small>
+  </div>
+  <div id="outer" tabindex="0" role="region" aria-label="Image comparison, scroll to inspect">
+    <div id="stage">
+      <img id="actual" alt="Implementation" src="data:image/png;base64,@@ACTUAL@@">
+      <img id="reference" alt="Reference" src="data:image/png;base64,@@REFERENCE@@">
+      <img id="changes" hidden alt="Changed pixels in white" src="data:image/png;base64,@@CHANGES@@">
+      <div id="edge"></div>
+    </div>
+  </div>
+  <label id="slide"><span id="left">Reference</span>
+    <input id="mix" type="range" min="0" max="100" value="50" aria-label="Reference share">
+    <span id="right">Implementation</span></label>
+  <div class="readout"><span id="delta"></span><span id="geometry"></span><span id="threshold"></span></div>
+  <h2>How to read this comparison</h2>
+  <p>White in Difference marks pixels over the channel tolerance. Check text, focus and icons separately, even for a small percentage. Set browser zoom to 100% and inspect the recorded scale.</p>
+  <details><summary>Measurements and selected thresholds</summary><pre id="data"></pre></details>
+</main>
+<script>
+const stats = @@STATS@@;
+const el = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll("[data-view]")];
+const issues = Object.keys(stats.issues || {}).length;
+const ok = stats.ratio <= stats.max_ratio && !issues;
+el("verdict").textContent = ok ? "Within selected thresholds" : "Outside selected thresholds";
+el("verdict").classList.toggle("pass",ok);
+el("size").textContent = stats.size.join(" × ") + " px";
+el("stage").style.width = stats.size[0] + "px";
+el("delta").textContent = stats.pixels.toLocaleString("en") + " pixels changed · " + (stats.ratio*100).toFixed(3) + "%";
+el("geometry").textContent = stats.checked ? stats.checked.length + " anchors · " + issues + " issues" : "Geometry unchecked";
+el("threshold").textContent = "Channel tolerance " + stats.tolerance + " / 255";
+el("data").textContent = JSON.stringify(stats,null,2);
+let mode = "split";
+function draw() {
+  const split = mode === "split", overlay = mode === "overlay", pct = Number(el("mix").value);
+  for (const b of buttons) b.setAttribute("aria-pressed",String(b.dataset.view === mode));
+  el("reference").hidden = mode === "actual" || mode === "changes";
+  el("actual").hidden = mode === "reference" || mode === "changes";
+  el("changes").hidden = mode !== "changes";
+  el("edge").hidden = !split;
+  el("edge").style.left = pct + "%";
+  el("reference").style.clipPath = split ? "inset(0 " + (100-pct) + "% 0 0)" : "none";
+  el("reference").style.opacity = overlay ? pct / 100 : 1;
+  el("slide").hidden = !split && !overlay;
+  el("left").textContent = overlay ? "Reference opacity" : "Reference";
+  el("right").textContent = overlay ? pct + "%" : "Implementation";
+}
+for (const b of buttons) b.addEventListener("click", () => {mode = b.dataset.view; draw();});
+el("mix").addEventListener("input",draw);
+draw();
+</script>
+</html>

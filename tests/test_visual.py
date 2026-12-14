@@ -1,3 +1,5 @@
+import tempfile
+from pathlib import Path
 import unittest
 from PIL import Image
 from test_skills import UI, load_script
@@ -16,6 +18,20 @@ class Visual(unittest.TestCase):
         self.assertEqual(images.difference(a, b, 4)[0]["pixels"], 0)
         with self.assertRaises(ValueError):
             images.difference(b, b.resize((9, 10)))
+
+    def test_report_is_self_contained(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            image = Image.new("RGB", (4, 5), "white")
+            stats, mask = images.difference(image, image)
+            stats["checked"] = ["</script><script>bad()</script>"]
+            path = Path(tmp) / "report.html"
+            images.write_report(path, stats, [image, image], mask)
+            page = path.read_text(encoding="utf8")
+            self.assertEqual(page.count("data:image/png;base64,"), 3)
+            self.assertNotIn("</script><script>bad()", page)
+            self.assertNotIn("@@", page)
+            with self.assertRaises(FileExistsError):
+                images.write_report(path, stats, [image, image], mask)
 
     def test_compare_anchors(self):
         expected = {"scale": 1.25, "elements": {"a": {"bounds": [8, 4, 8, 4], "visible": True, "text": "Save"}}}
