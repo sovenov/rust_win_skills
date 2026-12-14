@@ -3,12 +3,14 @@ name: rust-windows-ui-design
 license: MIT
 metadata:
   version: "1.0.0"
-description: Design, implement and review Rust desktop interfaces on Windows, including Windows 10 1607. Use for screenshot-based styling, classic Win32 menus (Файл, Правка, Вид), Windows XP/7/10/11, macOS, Bootstrap or Tailwind-inspired desktop visuals, layouts, controls, accessibility, DPI, themes, rendering performance, smooth scrolling and GPU fallback. Skip standalone websites, nonvisual Rust fixes and unrelated mobile UI.
+description: Design, implement, preserve or recreate Rust desktop UI on Windows. Use for existing app redesigns, ports from other toolkits, reference screenshots or video, classic Win32 menus (Файл, Правка, Вид), Windows XP/7/10/11, macOS, Bootstrap or Tailwind styling, DPI, accessibility and rendering. Skip websites and nonvisual Rust work.
 ---
 
 # Rust Windows UI Design
 
 Respect the requested deliverable. For a critique, report concrete findings without editing. For implementation, inspect the real renderer, project constraints, existing styles, focus paths, locale and representative content. Capture a non-sensitive before state when helpful. Keep scope proportional to the change.
+
+When modifying or reproducing a UI, follow [reference and interaction parity](references/reproduction.md). Keep observed commands and state transitions separate from inferred behavior. A visual restyle preserves the app's workflow. A request for a working equivalent includes interaction and recovery.
 
 ## Choose the design
 

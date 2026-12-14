@@ -1,6 +1,6 @@
 interface:
   display_name: "Rust Windows Development"
-  short_description: "Build and verify Rust apps for Windows 10 1607 and later"
+  short_description: "Build, port and verify Rust applications for Windows"
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
   brand_color: "#086353"

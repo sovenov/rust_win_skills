@@ -251,6 +251,55 @@ class FrameTimes(unittest.TestCase):
                 self.assertNotIn(b"Traceback", result.stderr)
 
 
+class Parity(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.left, self.right = (Path(temp.name) / name for name in ("old", "rust"))
+
+    def check_report(self, code):
+        run = subprocess.run([sys.executable, "-B", DEV / "scripts/compare_runs.py",
+                              self.left, self.right, "--json"], capture_output=True)
+        self.assertEqual(run.returncode, code, run.stderr)
+        return json.loads(run.stdout)
+
+    def test_decimal_order_and_duplicate_keys(self):
+        self.left.write_text('{"case":{"y":true,"x":1.0}}', encoding="utf-8-sig")
+        self.right.write_text('{"case":{"x":1,"y":true}}')
+        self.assertEqual(self.check_report(0)["changes"], [])
+        for invalid in ['{}', '{"a":{}}', '{"x":{"a":1,"a":2}}', '{"x":{"a":NaN}}']:
+            self.right.write_text(invalid)
+            self.assertEqual(self.check_report(2)["status"], "invalid")
+
+    def test_changes_and_redaction(self):
+        self.left.write_text('{"a":{"a/b":[1,true],"v":"PRIVATE"},"b":{"x":null}}')
+        self.right.write_text('{"a":{"a/b":[1,1,2],"v":"changed"},"c":{"x":null}}')
+        report = self.check_report(1)
+        self.assertNotIn("PRIVATE", str(report))
+        self.assertIn({"path": "/a/a~1b/1", "change": "type"}, report["changes"])
+        self.assertEqual([r["change"] for r in report["changes"]],
+                         ["type", "length", "value", "missing", "extra"])
+
+    def test_file_tree(self):
+        for folder in (self.left, self.right):
+            (folder / "путь").mkdir(parents=True)
+        self.assertEqual(self.check_report(2)["status"], "invalid")
+        for folder in (self.left, self.right):
+            (folder / "путь/data").write_bytes(b"\xff\r\n")
+        self.assertEqual(self.check_report(0)["mode"], "files")
+        (self.right / "путь/data").write_bytes(b"\xff\n")
+        self.assertEqual(self.check_report(1)["changes"][0]["change"], "value")
+
+    def test_reject_links(self):
+        for folder in (self.left, self.right):
+            folder.mkdir()
+        try:
+            (self.left / "back").symlink_to(self.left, target_is_directory=True)
+        except OSError:
+            self.skipTest("symbolic link permission unavailable")
+        self.assertEqual(self.check_report(2)["status"], "invalid")
+
+
 class Imports(unittest.TestCase):
     def test_windows_loader_distinctions(self):
         arch = 0x8664

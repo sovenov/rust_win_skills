@@ -3,12 +3,14 @@ name: rust-windows-development
 license: MIT
 metadata:
   version: "1.0.0"
-description: Build, debug, optimize and ship Rust applications on Windows. Use for Windows 10 1607 / LTSB compatibility, Win32 FFI, Cargo dependencies, x64 and x86 MSVC, legacy CPUs, SIMD dispatch, multicore work, GPU acceleration, responsiveness, EXE and DLL imports, Inno Setup packaging or VirtualBox release tests. Skip purely visual reviews and unrelated cross-platform Rust work.
+description: Build, maintain, port or reproduce Windows apps in Rust. Use for existing Rust fixes, rewrites from C#, Python, C++, Java, Node.js or other stacks, behavior matching without source, Win32, Windows 10 1607, x86/x64, acceleration, packaging and compatibility. Skip visual-only work and unrelated rewrites.
 ---
 
 # Rust Windows Development
 
 Establish the deliverable first. A design discussion stays a discussion. For a patch, inspect the failing path, the nearest project instructions, Cargo workspace, lockfile, toolchain, target and existing build scripts. Preserve the app's interface, user data and release conventions.
+
+For existing software, [maintenance and migration](references/migration.md) covers focused fixes, incremental and full rewrites, and functional equivalents from observations. Use [source-specific traps](references/porting.md) only for relevant boundaries. Capture the existing behavior before changing it. Separate observed results, intentional differences and unknowns. A request to port one feature leaves the rest in place.
 
 ## Select the smallest useful check
 
