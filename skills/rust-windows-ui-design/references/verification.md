@@ -5,7 +5,7 @@ Use a repeatable, non-sensitive fixture. Capture the affected state before and a
 | Change | Useful cases | Check |
 | --- | --- | --- |
 | Spacing or typography | Minimum width and height, default, long Russian text, 100% and 150% | Baselines, reading order, no collisions, intended truncation with access to full values |
-| Layout engine or DPI | 96, 120, 144, 168 and 192 DPI geometry tests, then a real mixed-DPI move in both directions | Stable bounds, sharp text, no drift, working edge clicks and popups |
+| Layout engine or DPI | 96, 120, 144, 168, 192, 240 and 288 DPI geometry tests, then a real mixed-DPI move in both directions | Stable bounds, sharp text, no drift, working edge clicks and popups |
 | Theme | Light, dark, system high contrast, active and inactive windows | Contrast in selected, hovered and pressed states, distinguishable focus and errors |
 | Commands and dialogs | Mouse, Tab, Shift+Tab, arrows, Space, Enter, Escape, close and reopen | Intentional focus, no double activation, retained edits and accessible names |
 | Lists, charts or async work | Empty, loading, partial failure, large data, repeated updates and cancel during close | Stable selection and scroll, no stale writes, responsiveness and idle after completion |

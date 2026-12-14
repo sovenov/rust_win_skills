@@ -11,7 +11,14 @@ use windows_sys::{
         Foundation::*,
         Graphics::Gdi::*,
         System::LibraryLoader::GetModuleHandleW,
-        UI::{Controls::*, HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+        UI::{
+            Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
+            Controls::*,
+            HiDpi::*,
+            Input::KeyboardAndMouse::*,
+            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            WindowsAndMessaging::*,
+        },
     },
 };
 
@@ -38,6 +45,25 @@ fn holding_enter_activates_once() {
     assert_eq!(downs.into_iter().filter(|&lp| first_press(lp)).count(), 1);
 }
 
+// The preview switch exercises the system palette without changing Windows.
+thread_local! {
+    static PREVIEW: std::cell::Cell<bool> = const {std::cell::Cell::new(false)};
+}
+unsafe fn high_contrast() -> bool {
+    let mut info = HIGHCONTRASTW {
+        cbSize: size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
+    PREVIEW.with(|v| v.get())
+        || (SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            info.cbSize,
+            (&mut info as *mut HIGHCONTRASTW).cast(),
+            0,
+        ) != 0
+            && info.dwFlags & HCF_HIGHCONTRASTON != 0)
+}
+
 // SAFETY: These HWNDs belong to this UI thread. GWLP_USERDATA stores only
 // integer flags, so nested message dispatch never aliases a mutable reference.
 unsafe fn current(hwnd: HWND) -> View {
@@ -46,6 +72,7 @@ unsafe fn current(hwnd: HWND) -> View {
     GetClientRect(hwnd, &mut rect);
     View {
         width: rect.right,
+        high_contrast: high_contrast(),
         height: rect.bottom,
         dpi: GetDpiForWindow(hwnd).max(96) as i32,
         paused: flags & PAUSED != 0,
@@ -59,6 +86,14 @@ unsafe fn current(hwnd: HWND) -> View {
 
 unsafe fn layout(hwnd: HWND) {
     let view = current(hwnd);
+    for id in SUMMARY..=LAST_ROW {
+        let child = GetDlgItem(hwnd, id);
+        if !child.is_null() {
+            let r = view.section(id);
+            MoveWindow(child, r.left, r.top, r.right - r.left, r.bottom - r.top, 1);
+            InvalidateRect(child, null(), 0);
+        }
+    }
     for id in [THEME, ACTION] {
         let r = view.button(id);
         let child = GetDlgItem(hwnd, id);
@@ -82,12 +117,67 @@ unsafe fn outer(w: i32, h: i32, dpi: i32, menu: bool) -> RECT {
 
 unsafe fn sync_captions(hwnd: HWND) {
     let view = current(hwnd);
+    let theme = GetDlgItem(hwnd, THEME);
+    if theme.is_null() {
+        return;
+    }
+    if view.high_contrast && GetFocus() == theme {
+        SetFocus(GetDlgItem(hwnd, ACTION));
+    }
+    EnableWindow(theme, i32::from(!view.high_contrast));
+    for id in SUMMARY..=LAST_ROW {
+        let text: Vec<_> = view.accessible_text(id).encode_utf16().chain([0]).collect();
+        let child = GetDlgItem(hwnd, id);
+        SetWindowTextW(child, text.as_ptr());
+        InvalidateRect(child, null(), 0);
+    }
     for id in [THEME, ACTION] {
         let caption: Vec<_> = view.caption(id).encode_utf16().chain([0]).collect();
         SetWindowTextW(GetDlgItem(hwnd, id), caption.as_ptr());
         InvalidateRect(GetDlgItem(hwnd, id), null(), 0);
     }
     InvalidateRect(hwnd, null(), 0);
+}
+
+// Paint each real static control in its own bounds. Let the system supply the
+// accessible text provider, hit testing and remaining control behavior.
+unsafe extern "system" fn section_proc(
+    hwnd: HWND,
+    msg: u32,
+    wp: WPARAM,
+    lp: LPARAM,
+    id: usize,
+    _data: usize,
+) -> LRESULT {
+    let render = |dc: HDC| {
+        if dc.is_null() {
+            return;
+        }
+        let mut r = RECT::default();
+        GetClientRect(hwnd, &mut r);
+        let view = current(GetParent(hwnd));
+        buffered(dc, r.right, r.bottom, |target| {
+            draw_section(target, view, id as i32, r)
+        });
+    };
+    match msg {
+        WM_ERASEBKGND => return 1,
+        WM_PAINT => {
+            let mut paint = PAINTSTRUCT::default();
+            render(BeginPaint(hwnd, &mut paint));
+            EndPaint(hwnd, &paint);
+            return 0;
+        }
+        WM_PRINTCLIENT => {
+            render(wp as HDC);
+            return 0;
+        }
+        WM_NCDESTROY => {
+            RemoveWindowSubclass(hwnd, Some(section_proc), id);
+        }
+        _ => {}
+    }
+    DefSubclassProc(hwnd, msg, wp, lp)
 }
 
 // Build a real keyboard-accessible menu. The attached root owns its submenu.
@@ -158,7 +248,12 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         {
             select_profile(hwnd, wp - PROFILE_FIRST);
         }
-        WM_COMMAND if wp == ACTION as usize || wp == THEME as usize => {
+        WM_COMMAND
+            if (wp == ACTION as usize || wp == THEME as usize)
+                && lp != 0
+                && lp as HWND == GetDlgItem(hwnd, wp as i32)
+                && IsWindowEnabled(lp as HWND) != 0 =>
+        {
             let flag = if wp == ACTION as usize {
                 PAUSED
             } else {
@@ -181,7 +276,8 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             let mut paint = PAINTSTRUCT::default();
             let dc = BeginPaint(hwnd, &mut paint);
             if !dc.is_null() {
-                draw(dc, current(hwnd));
+                let view = current(hwnd);
+                buffered(dc, view.width, view.height, |mem| draw(mem, view));
             }
             EndPaint(hwnd, &paint);
         }
@@ -213,7 +309,13 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             };
         }
         WM_SIZE => layout(hwnd),
+        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_FONTCHANGE => {
+            clear_fonts();
+            sync_captions(hwnd);
+            return DefWindowProcW(hwnd, msg, wp, lp);
+        }
         WM_DPICHANGED if lp != 0 => {
+            clear_fonts();
             let r = *(lp as *const RECT);
             SetWindowPos(
                 hwnd,
@@ -226,7 +328,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             );
             layout(hwnd);
         }
-        WM_DESTROY => PostQuitMessage(0),
+        WM_DESTROY => {
+            clear_fonts();
+            PostQuitMessage(0);
+        }
         _ => return DefWindowProcW(hwnd, msg, wp, lp),
     }
     0
@@ -293,7 +398,29 @@ pub fn run(styles: bool) -> io::Result<()> {
         if window.is_null() {
             return Err(io::Error::last_os_error());
         }
+        PREVIEW.with(|v| v.set(option("--contrast-preview")));
         SetWindowLongPtrW(window, GWLP_USERDATA, flags);
+        for id in SUMMARY..=LAST_ROW {
+            let child = CreateWindowExW(
+                0,
+                w!("STATIC"),
+                null(),
+                WS_CHILD | WS_VISIBLE,
+                0,
+                0,
+                1,
+                1,
+                window,
+                id as HMENU,
+                instance,
+                null(),
+            );
+            if child.is_null() || SetWindowSubclass(child, Some(section_proc), id as usize, 0) == 0
+            {
+                DestroyWindow(window);
+                return Err(io::Error::other("Cannot create accessible transfer row"));
+            }
+        }
         for id in [THEME, ACTION] {
             let child = CreateWindowExW(
                 0,
@@ -310,7 +437,9 @@ pub fn run(styles: bool) -> io::Result<()> {
                 null(),
             );
             if child.is_null() {
-                return Err(io::Error::last_os_error());
+                let err = io::Error::last_os_error();
+                DestroyWindow(window);
+                return Err(err);
             }
         }
         if styles {

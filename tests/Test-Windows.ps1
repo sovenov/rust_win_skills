@@ -81,6 +81,9 @@ foreach ($target in ($Architecture | Select-Object -Unique)) {
         } else {
             & "$PSScriptRoot/Test-Demo.ps1" -Exe $item.Path -OutputDirectory $folder.FullName |
                 Export-Csv -Path "$folder/process.csv" @csvOptions -NoClobber
+            $a11y = New-Item -ItemType Directory -Path "$folder/accessibility"
+            & powershell.exe -NoProfile -File "$PSScriptRoot/Test-Accessibility.ps1" -Exe $item.Path -OutputDirectory $a11y.FullName
+            if ($LASTEXITCODE -ne 0) {throw "Accessibility checks failed for $target"}
         }
     }
     if (@(Get-ChildItem -LiteralPath $folder.FullName -Filter '*.png').Count -ne 36) {throw "Missing captures for $target"}

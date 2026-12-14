@@ -367,8 +367,15 @@ unsafe fn command(hwnd: HWND, id: u16) {
 // Rust borrow crosses synchronous notifications. Win32 owns the attached menu.
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
-        WM_COMMAND if lp == 0 => command(hwnd, wp as u16),
-        WM_COMMAND if wp as u16 == QUERY as u16 && wp >> 16 == EN_CHANGE as usize => update(hwnd),
+        WM_COMMAND if lp == 0 && wp >> 16 <= 1 => command(hwnd, wp as u16),
+        WM_COMMAND
+            if wp as u16 == QUERY as u16
+                && wp >> 16 == EN_CHANGE as usize
+                && lp != 0
+                && lp as HWND == GetDlgItem(hwnd, QUERY) =>
+        {
+            update(hwnd)
+        }
         WM_SETFOCUS => {
             let edit = GetDlgItem(hwnd, QUERY);
             if !edit.is_null() {
@@ -376,6 +383,11 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             }
         }
         WM_SIZE => layout(hwnd),
+        WM_FONTCHANGE | WM_SETTINGCHANGE if !GetDlgItem(hwnd, LIST).is_null() => {
+            refresh_font(hwnd);
+            layout(hwnd);
+            return DefWindowProcW(hwnd, msg, wp, lp);
+        }
         WM_DPICHANGED if lp != 0 => {
             let r = *(lp as *const RECT);
             SetWindowPos(

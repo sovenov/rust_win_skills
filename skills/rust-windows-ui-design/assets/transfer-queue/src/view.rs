@@ -1,4 +1,5 @@
 //! Client-area layout in 96 DPI units and GDI rendering for one fixed fixture.
+use std::{cell::RefCell, rc::Rc};
 use windows_sys::{
     core::w,
     Win32::{Foundation::*, Graphics::Gdi::*},
@@ -42,6 +43,7 @@ pub struct View {
     pub dpi: i32,
     pub width: i32,
     pub height: i32,
+    pub high_contrast: bool,
     pub paused: bool,
     pub dark: bool,
     pub profile: Option<Profile>,
@@ -63,6 +65,9 @@ impl View {
     }
 
     pub fn caption(self, id: i32) -> &'static str {
+        if self.high_contrast && id == THEME {
+            return "System";
+        }
         match (id, self.paused, self.dark) {
             (ACTION, true, _) => "Resume",
             (ACTION, false, _) => "Pause",
@@ -88,6 +93,25 @@ impl View {
     }
 
     pub fn palette(self) -> Palette {
+        if self.high_contrast {
+            // Use paired system roles, including the user's custom color scheme.
+            unsafe {
+                let paper = GetSysColor(COLOR_WINDOW);
+                let ink = GetSysColor(COLOR_WINDOWTEXT);
+                return Palette {
+                    paper,
+                    ink,
+                    muted: ink,
+                    accent: ink,
+                    on_accent: paper,
+                    pressed: ink,
+                    tint: paper,
+                    line: ink,
+                    success: ink,
+                    track: paper,
+                };
+            }
+        }
         if let Some(p) = self.profile {
             return if self.dark { p.dark } else { p.light };
         }
@@ -124,8 +148,36 @@ unsafe fn rounded(dc: HDC, r: RECT, color: u32, radius: i32) {
     SelectObject(dc, brush);
 }
 
-unsafe fn label(dc: HDC, mut rect: RECT, text: &str, color: u32, px: i32, weight: i32, align: u32) {
-    let wide: Vec<u16> = text.encode_utf16().collect();
+// Cache by physical pixel height and weight. Never hold a mutable borrow
+// across drawing, and retain a selected font even on a nested cache reset.
+struct Font(HFONT);
+impl Drop for Font {
+    fn drop(&mut self) {
+        unsafe {
+            DeleteObject(self.0);
+        }
+    }
+}
+type FontKey = (i32, i32);
+thread_local! {
+    static FONTS: RefCell<Vec<(FontKey,Rc<Font>)>> = const { RefCell::new(Vec::new()) };
+}
+
+pub fn clear_fonts() {
+    FONTS.with(|fonts| fonts.borrow_mut().clear());
+}
+
+unsafe fn cached_font(px: i32, weight: i32) -> Option<Rc<Font>> {
+    let key = (px, weight);
+    if let Some(hit) = FONTS.with(|fonts| {
+        fonts
+            .borrow()
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, f)| f.clone())
+    }) {
+        return Some(hit);
+    }
     let font = CreateFontW(
         -px,
         0,
@@ -143,9 +195,28 @@ unsafe fn label(dc: HDC, mut rect: RECT, text: &str, color: u32, px: i32, weight
         w!("Segoe UI"),
     );
     if font.is_null() {
+        return None;
+    }
+    let font = Rc::new(Font(font));
+    FONTS.with(|fonts| {
+        let mut items = fonts.borrow_mut();
+        if items.len() >= 32 {
+            items.remove(0);
+        }
+        items.push((key, font.clone()));
+    });
+    Some(font)
+}
+
+unsafe fn label(dc: HDC, mut rect: RECT, text: &str, color: u32, px: i32, weight: i32, align: u32) {
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    let Some(font) = cached_font(px, weight) else {
+        return;
+    };
+    let old = SelectObject(dc, font.0);
+    if old.is_null() {
         return;
     }
-    let old = SelectObject(dc, font);
     let old_mode = SetBkMode(dc, TRANSPARENT as i32);
     let old_color = SetTextColor(dc, color);
     DrawTextW(
@@ -158,7 +229,6 @@ unsafe fn label(dc: HDC, mut rect: RECT, text: &str, color: u32, px: i32, weight
     SetTextColor(dc, old_color);
     SetBkMode(dc, old_mode);
     SelectObject(dc, old);
-    DeleteObject(font);
 }
 
 pub unsafe fn draw_button(dc: HDC, view: View, id: i32, bounds: RECT, down: bool, focus: bool) {
@@ -175,6 +245,10 @@ pub unsafe fn draw_button(dc: HDC, view: View, id: i32, bounds: RECT, down: bool
     };
     fill(dc, bounds, behind);
     rounded(dc, bounds, bg, scale(view.radius(), view.dpi));
+    if view.high_contrast {
+        let brush = GetSysColorBrush(COLOR_WINDOWTEXT);
+        FrameRect(dc, &bounds, brush);
+    }
     if focus {
         let mut r = bounds;
         let inset = scale(3, view.dpi);
@@ -208,8 +282,6 @@ pub unsafe fn draw(dc: HDC, view: View) {
         right,
         bottom,
     };
-    let text = |y, height| rect(x, s(y), right, s(y + height));
-    let compact = width < s(480);
 
     fill(dc, rect(0, 0, width, view.height), p.paper);
     let id = view.profile.map_or("", |profile| profile.id);
@@ -223,7 +295,7 @@ pub unsafe fn draw(dc: HDC, view: View) {
     if matches!(id, "classic" | "win7" | "macos" | "studio") {
         fill(dc, rect(0, s(69), width, s(70)), p.line);
     }
-    let mut heading = text(18, 44);
+    let mut heading = rect(x, s(18), right, s(62));
     heading.right = view.button(THEME).left - s(8);
     label(
         dc,
@@ -234,86 +306,6 @@ pub unsafe fn draw(dc: HDC, view: View) {
         600,
         DT_LEFT,
     );
-    label(
-        dc,
-        text(78, 22),
-        if view.paused {
-            "Paused · Archive"
-        } else {
-            "Sending to Archive"
-        },
-        p.muted,
-        s(view.font()),
-        400,
-        DT_LEFT,
-    );
-    label(dc, text(78, 22), "64%", p.accent, s(15), 600, DT_RIGHT);
-    rounded(dc, text(110, 6), p.track, s(3));
-    rounded(
-        dc,
-        rect(x, s(110), x + (right - x) * 64 / 100, s(116)),
-        p.accent,
-        s(3),
-    );
-
-    // Stable columns leave the state visible even at minimum width.
-    for (i, (name, size, status, color)) in [
-        ("Field notes.pdf", "24 MB", "Complete", p.success),
-        (
-            "Studio takes.wav",
-            "80 MB",
-            if view.paused { "Paused" } else { "Sending" },
-            p.accent,
-        ),
-        ("Contact sheet.zip", "16 MB", "Waiting", p.muted),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let top = 137 + i as i32 * 60;
-        let badge = rect(x, s(top + 12), x + s(38), s(top + 46));
-        rounded(dc, badge, p.tint, s(view.radius().min(12)));
-        label(
-            dc,
-            badge,
-            ["PDF", "WAV", "ZIP"][i],
-            p.accent,
-            s(11),
-            700,
-            DT_CENTER,
-        );
-        let row = text(top, 58);
-        label(
-            dc,
-            rect(
-                x + s(50),
-                row.top,
-                right - s(if compact { 84 } else { 180 }),
-                row.bottom,
-            ),
-            name,
-            p.ink,
-            s(view.font()),
-            600,
-            DT_LEFT,
-        );
-        if !compact {
-            label(
-                dc,
-                rect(right - s(172), row.top, right - s(106), row.bottom),
-                size,
-                p.muted,
-                s(13),
-                400,
-                DT_RIGHT,
-            );
-        }
-        label(dc, row, status, color, s(view.font()), 600, DT_RIGHT);
-        if i < 2 {
-            fill(dc, text(top + 59, 1), p.line);
-        }
-    }
-
     let y = view.height - s(82);
     fill(dc, rect(x, y, right, y + s(1)), p.line);
     let footer = view.button(ACTION);
@@ -328,12 +320,183 @@ pub unsafe fn draw(dc: HDC, view: View) {
     );
 }
 
+// The four read-only STATIC children use the same values for painting
+// and their accessible names. Only the two actual buttons are tab stops.
+pub const SUMMARY: i32 = 201;
+pub const LAST_ROW: i32 = 204;
+
+impl View {
+    pub fn section(self, id: i32) -> RECT {
+        let top = if id == SUMMARY {
+            76
+        } else {
+            137 + (id - SUMMARY - 1) * 60
+        };
+        let height = if id == SUMMARY { 48 } else { 60 };
+        RECT {
+            left: 0,
+            top: scale(top, self.dpi),
+            right: self.width,
+            bottom: scale(top + height, self.dpi),
+        }
+    }
+    fn summary(self) -> &'static str {
+        if self.paused {
+            "Paused · Archive"
+        } else {
+            "Sending to Archive"
+        }
+    }
+
+    fn row(self, id: i32) -> (&'static str, &'static str, &'static str, &'static str) {
+        match id {
+            202 => ("PDF", "Field notes.pdf", "24 MB", "Complete"),
+            203 => (
+                "WAV",
+                "Studio takes.wav",
+                "80 MB",
+                if self.paused { "Paused" } else { "Sending" },
+            ),
+            _ => ("ZIP", "Contact sheet.zip", "16 MB", "Waiting"),
+        }
+    }
+
+    pub fn accessible_text(self, id: i32) -> String {
+        if id == SUMMARY {
+            return format!("Transfers, {}, 64%, 3 files, 120 MB", self.summary());
+        }
+        let (_, name, size, state) = self.row(id);
+        format!("{name}, {size}, {state}")
+    }
+}
+
+pub unsafe fn draw_section(dc: HDC, view: View, id: i32, r: RECT) {
+    let p = view.palette();
+    let s = |v| scale(v, view.dpi);
+    let x = s(view.inset());
+    let right = r.right - x;
+    let rect = |left, top, right, bottom| RECT {
+        left,
+        top,
+        right,
+        bottom,
+    };
+    fill(dc, r, p.paper);
+    if id == SUMMARY {
+        label(
+            dc,
+            rect(x, s(2), right - s(50), s(24)),
+            view.summary(),
+            p.muted,
+            s(view.font()),
+            400,
+            DT_LEFT,
+        );
+        label(
+            dc,
+            rect(x, s(2), right, s(24)),
+            "64%",
+            p.accent,
+            s(15),
+            600,
+            DT_RIGHT,
+        );
+        let track = rect(x, s(34), right, s(40));
+        rounded(dc, track, p.track, s(3));
+        rounded(
+            dc,
+            rect(x, s(34), x + (right - x) * 64 / 100, s(40)),
+            p.accent,
+            s(3),
+        );
+        if view.high_contrast {
+            FrameRect(dc, &track, GetSysColorBrush(COLOR_WINDOWTEXT));
+        }
+        return;
+    }
+    let compact = r.right < s(480);
+    let (ext, name, size, status) = view.row(id);
+    let badge = rect(x, s(12), x + s(38), s(46));
+    rounded(dc, badge, p.tint, s(view.radius().min(12)));
+    label(dc, badge, ext, p.accent, s(11), 700, DT_CENTER);
+    let bottom = s(58);
+    label(
+        dc,
+        rect(
+            x + s(50),
+            0,
+            right - s(if compact { 84 } else { 180 }),
+            bottom,
+        ),
+        name,
+        p.ink,
+        s(view.font()),
+        600,
+        DT_LEFT,
+    );
+    if !compact {
+        label(
+            dc,
+            rect(right - s(172), 0, right - s(106), bottom),
+            size,
+            p.muted,
+            s(13),
+            400,
+            DT_RIGHT,
+        );
+    }
+    let color = match id {
+        202 => p.success,
+        203 => p.accent,
+        _ => p.muted,
+    };
+    label(
+        dc,
+        rect(x, 0, right, bottom),
+        status,
+        color,
+        s(view.font()),
+        600,
+        DT_RIGHT,
+    );
+    if id < LAST_ROW {
+        fill(dc, rect(x, r.bottom - s(1), right, r.bottom), p.line);
+    }
+}
+
+// Fall back to direct rendering on a low-resource or remote DC.
+pub unsafe fn buffered(dc: HDC, w: i32, h: i32, paint: impl Fn(HDC)) {
+    if w <= 0 || h <= 0 {
+        return;
+    }
+    let mem = CreateCompatibleDC(dc);
+    if mem.is_null() {
+        paint(dc);
+        return;
+    }
+    let bitmap = CreateCompatibleBitmap(dc, w, h);
+    let mut copied = false;
+    if !bitmap.is_null() {
+        let old = SelectObject(mem, bitmap);
+        if !old.is_null() {
+            paint(mem);
+            copied = BitBlt(dc, 0, 0, w, h, mem, 0, 0, SRCCOPY) != 0;
+            SelectObject(mem, old);
+        }
+        DeleteObject(bitmap);
+    }
+    DeleteDC(mem);
+    if !copied {
+        paint(dc);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn controls_fit_both_layouts_at_fractional_scales() {
-        for dpi in [96, 120, 144, 168, 192] {
+        for dpi in [96, 120, 144, 168, 192, 240, 288] {
             for profile in std::iter::once(None).chain(PROFILES.iter().copied().map(Some)) {
                 for width in [MIN_WIDTH, 479, 480, WIDTH] {
                     let view = View {
@@ -342,8 +505,16 @@ mod tests {
                         width: scale(width, dpi),
                         height: scale(HEIGHT, dpi),
                         dark: false,
+                        high_contrast: false,
                         paused: false,
                     };
+                    let mut end = 0;
+                    for id in SUMMARY..=LAST_ROW {
+                        let section = view.section(id);
+                        assert!(section.top >= end && section.bottom > section.top);
+                        end = section.bottom;
+                    }
+                    assert!(end <= view.height - scale(82, dpi));
                     let top = view.button(THEME);
                     let action = view.button(ACTION);
                     assert!(top.left > scale(210, dpi) && top.right < view.width);

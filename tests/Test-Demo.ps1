@@ -55,11 +55,29 @@ namespace RustSkills {
                 if(state==uint.MaxValue || ((state&8)!=0)!=(i==index)) throw new Exception("Wrong profile selection");
             }
         }
+        [DllImport("user32.dll", EntryPoint="SendMessageTimeoutW", CharSet=CharSet.Unicode)]
+        static extern IntPtr ReadCaption(IntPtr w, uint msg, UIntPtr wp, StringBuilder lp,
+            uint flags, uint timeout, out UIntPtr result);
+        static string Caption(IntPtr child) {
+            UIntPtr result;
+            var text = new StringBuilder(64);
+            if (ReadCaption(child,13,(UIntPtr)64,text,2,2000,out result)==IntPtr.Zero || text.Length==0)
+                throw new Exception("Cannot read button caption");
+            return text.ToString();
+        }
         public static void Click(IntPtr w, int id) {
             UIntPtr result;
             IntPtr child = GetDlgItem(w, id);
-            if (child == IntPtr.Zero || SendMessageTimeout(child, 0xF5, UIntPtr.Zero,
-                IntPtr.Zero, 2, 2000, out result) == IntPtr.Zero) throw new Exception("Button failed");
+            if (child == IntPtr.Zero) throw new Exception("Missing button");
+            // Inactive windows can ignore BM_CLICK. Only retry a verified no-op.
+            // Each synchronous action in this fixture must change its own caption.
+            var before = Caption(child);
+            for (int attempt=0; attempt<3; attempt++) {
+                if (SendMessageTimeout(child,0xF5,UIntPtr.Zero,IntPtr.Zero,2,2000,out result)==IntPtr.Zero)
+                    throw new Exception("Button timeout");
+                if (Caption(child)!=before) return;
+            }
+            throw new Exception("Button did not change state: "+before);
         }
     }
 }
