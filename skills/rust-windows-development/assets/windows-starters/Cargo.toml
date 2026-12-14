@@ -5,6 +5,7 @@ version = "1.0.0"
 edition = "2021"
 rust-version = "1.88"
 publish = false
+license = "MIT"
 
 [workspace]
 
@@ -20,3 +21,16 @@ windows-sys = { version = "0.61.2", features = [
 
 [build-dependencies]
 winresource = { version = "0.1.34", default-features = false }
+
+[profile.release]
+# Keep matching private symbols for crash triage. Distribute the EXE separately.
+debug = "line-tables-only"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+unwrap_used = "deny"
+expect_used = "deny"

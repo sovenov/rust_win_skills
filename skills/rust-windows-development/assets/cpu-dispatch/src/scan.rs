@@ -51,7 +51,12 @@ impl Scanner {
                 .chunks(data.len().div_ceil(workers))
                 .map(|part| scope.spawn(move || count(part)))
                 .collect();
-            jobs.into_iter().map(|job| job.join().unwrap()).sum()
+            // The scope joins every worker before the borrowed data can expire.
+            // On a failed worker, recount its read-only partition locally.
+            jobs.into_iter()
+                .zip(data.chunks(data.len().div_ceil(workers)))
+                .map(|(job, part)| job.join().unwrap_or_else(|_| baseline(part)))
+                .sum()
         })
     }
 }

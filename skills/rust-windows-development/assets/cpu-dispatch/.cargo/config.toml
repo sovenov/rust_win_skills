@@ -1,6 +1,6 @@
 # Keep the native examples usable on clean Windows installations.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "control-flow-guard=yes", "-C", "link-arg=/GUARD:CF", "-C", "link-arg=/PDBALTPATH:%_PDB%"]
 
 [target.i686-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "control-flow-guard=yes", "-C", "link-arg=/GUARD:CF", "-C", "link-arg=/PDBALTPATH:%_PDB%"]

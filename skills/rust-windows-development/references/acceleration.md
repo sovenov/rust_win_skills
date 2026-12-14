@@ -82,6 +82,19 @@ SSE4.1, SSE4.2, AVX, AVX2 and FMA answer separate questions. For example, an SSE
 
 Measure the same backend with 1, 2, 4 and a sensible upper bound of workers. Include scheduling, partitioning and merging. A small memory scan may get slower with more workers even on a recent CPU. Sweep the input size to find where splitting pays off, cap concurrency during interactive work, and re-evaluate when running inside a VM. Compare peak memory and input latency as well as throughput.
 
+## Exercise machines without AVX2
+
+Run [verify_cpu.py](../scripts/verify_cpu.py) on a reviewed copy of this demo. It checks both the features and the result for auto single-worker, auto parallel, forced base and forced SSE2. On a native older Windows test PC use the shipping file with `python scripts/verify_cpu.py path/to/cpu-dispatch.exe --require-no-avx2`. The flag rejects AVX2-capable environments even if the fallback returns correct results.
+
+On x86-64 Linux with Rust 1.88+, the musl target and [QEMU user-mode emulation](https://www.qemu.org/docs/master/user/main.html), compile the **same** scan module and driver. From a fresh copy of this skill use these commands.
+
+```sh
+BUILD_FEATURES=linux-portability-probe rustc --edition 2021 --target x86_64-unknown-linux-musl -C linker=rust-lld -C link-self-contained=yes -C opt-level=3 assets/cpu-dispatch/src/main.rs -o dispatch-elf
+python3 scripts/verify_cpu.py ./dispatch-elf --qemu "$(command -v qemu-x86_64)"
+```
+
+Require no AVX on core2duo, AVX without AVX2 on SandyBridge and AVX2 on Haswell. Keep the digest identical across models. This isolates the algorithm in a Linux executable. Windows startup, MSVC libraries, x86, real CPU support and throughput require separate runs. Ignore emulator timings.
+
 ## GPU and other accelerators
 
 For native UI start with invalidation and visible rows. For complex 2D consider Direct2D with DirectWrite and a tested software renderer. For compute evaluate the project's D3D11/12, Vulkan, OpenCL, CUDA or DirectML path only where the exact runtime, architecture, driver, operator set and 1607 support are verified. For video test the precise codec, profile, format, resolution and quality with the available Quick Sync, NVENC or AMF implementation. A GPU model or successful device creation alone establishes none of these.

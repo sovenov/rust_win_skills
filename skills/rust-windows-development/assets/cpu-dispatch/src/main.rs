@@ -58,11 +58,12 @@ fn main() -> ExitCode {
     // All string fields come from fixed labels or validated build features.
     println!(
         concat!(
-            r#"{{"arch":"{}","build_features":"{}","avx2":{},"path":"{}","#,
+            r#"{{"arch":"{}","build_features":"{}","avx":{},"avx2":{},"path":"{}","#,
             r#""available":{},"workers":{},"bytes":{},"count":{},"samples":{},"median_ns":{},"p95_ns":{}}}"#
         ),
         std::env::consts::ARCH,
         env!("BUILD_FEATURES"),
+        is_x86_feature_detected!("avx"),
         is_x86_feature_detected!("avx2"),
         scanner.name,
         available,

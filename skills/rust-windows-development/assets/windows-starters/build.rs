@@ -41,10 +41,16 @@ fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=app.manifest");
     println!("cargo:rerun-if-changed=Cargo.toml");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("sample.ico");
+    let out = PathBuf::from(
+        env::var_os("OUT_DIR").ok_or_else(|| io::Error::other("Missing Cargo OUT_DIR"))?,
+    )
+    .join("sample.ico");
     fs::write(&out, icon())?;
     winresource::WindowsResource::new()
-        .set_icon(out.to_str().expect("UTF-8 output path"))
+        .set_icon(
+            out.to_str()
+                .ok_or_else(|| io::Error::other("The icon compiler needs a UTF-8 output path"))?,
+        )
         .set("ProductName", "Windows starters")
         .compile()?;
     println!("cargo:rustc-link-arg=/MANIFEST:EMBED");

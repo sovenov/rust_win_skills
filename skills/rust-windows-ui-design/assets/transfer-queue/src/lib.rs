@@ -49,94 +49,119 @@ fn holding_enter_activates_once() {
 thread_local! {
     static PREVIEW: std::cell::Cell<bool> = const {std::cell::Cell::new(false)};
 }
-unsafe fn high_contrast() -> bool {
+fn high_contrast() -> bool {
     let mut info = HIGHCONTRASTW {
         cbSize: size_of::<HIGHCONTRASTW>() as u32,
         ..Default::default()
     };
     PREVIEW.with(|v| v.get())
-        || (SystemParametersInfoW(
+        // SAFETY: The size and writable pointer both describe this local HIGHCONTRASTW.
+        || (unsafe { SystemParametersInfoW(
             SPI_GETHIGHCONTRAST,
             info.cbSize,
             (&mut info as *mut HIGHCONTRASTW).cast(),
             0,
-        ) != 0
+        ) } != 0
             && info.dwFlags & HCF_HIGHCONTRASTON != 0)
 }
 
 // SAFETY: These HWNDs belong to this UI thread. GWLP_USERDATA stores only
 // integer flags, so nested message dispatch never aliases a mutable reference.
 unsafe fn current(hwnd: HWND) -> View {
-    let flags = GetWindowLongPtrW(hwnd, GWLP_USERDATA);
-    let mut rect = RECT::default();
-    GetClientRect(hwnd, &mut rect);
-    View {
-        width: rect.right,
-        high_contrast: high_contrast(),
-        height: rect.bottom,
-        dpi: GetDpiForWindow(hwnd).max(96) as i32,
-        paused: flags & PAUSED != 0,
-        dark: flags & DARK_MODE != 0,
-        profile: ((flags >> 2) as usize)
-            .checked_sub(1)
-            .and_then(|i| PROFILES.get(i))
-            .copied(),
+    // SAFETY: The queue owns the integer flags. GetClientRect writes one local RECT without
+    // retaining it.
+    unsafe {
+        let flags = GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+        let mut rect = RECT::default();
+        GetClientRect(hwnd, &mut rect);
+        View {
+            width: rect.right,
+            high_contrast: high_contrast(),
+            height: rect.bottom,
+            dpi: GetDpiForWindow(hwnd).max(96) as i32,
+            paused: flags & PAUSED != 0,
+            dark: flags & DARK_MODE != 0,
+            profile: ((flags >> 2) as usize)
+                .checked_sub(1)
+                .and_then(|i| PROFILES.get(i))
+                .copied(),
+        }
     }
 }
 
 unsafe fn layout(hwnd: HWND) {
-    let view = current(hwnd);
-    for id in SUMMARY..=LAST_ROW {
-        let child = GetDlgItem(hwnd, id);
-        if !child.is_null() {
-            let r = view.section(id);
-            MoveWindow(child, r.left, r.top, r.right - r.left, r.bottom - r.top, 1);
-            InvalidateRect(child, null(), 0);
+    // SAFETY: All child handles belong to this UI thread. MoveWindow can re-enter with only
+    // a copied View alive.
+    unsafe {
+        let view = current(hwnd);
+        for id in SUMMARY..=LAST_ROW {
+            let child = GetDlgItem(hwnd, id);
+            if !child.is_null() {
+                let r = view.section(id);
+                MoveWindow(child, r.left, r.top, r.right - r.left, r.bottom - r.top, 1);
+                InvalidateRect(child, null(), 0);
+            }
         }
-    }
-    for id in [THEME, ACTION] {
-        let r = view.button(id);
-        let child = GetDlgItem(hwnd, id);
-        if !child.is_null() {
-            MoveWindow(child, r.left, r.top, r.right - r.left, r.bottom - r.top, 1);
+        for id in [THEME, ACTION] {
+            let r = view.button(id);
+            let child = GetDlgItem(hwnd, id);
+            if !child.is_null() {
+                MoveWindow(child, r.left, r.top, r.right - r.left, r.bottom - r.top, 1);
+            }
         }
+        InvalidateRect(hwnd, null(), 0);
     }
-    InvalidateRect(hwnd, null(), 0);
 }
 
-unsafe fn outer(w: i32, h: i32, dpi: i32, menu: bool) -> RECT {
+fn outer(w: i32, h: i32, dpi: i32, menu: bool) -> io::Result<RECT> {
     let mut r = RECT {
         left: 0,
         top: 0,
         right: scale(w, dpi),
         bottom: scale(h, dpi),
     };
-    AdjustWindowRectExForDpi(&mut r, STYLE, i32::from(menu), 0, dpi as u32);
-    r
+    // SAFETY: r is exclusively borrowed for this synchronous conversion.
+    unsafe {
+        if AdjustWindowRectExForDpi(&mut r, STYLE, i32::from(menu), 0, dpi as u32) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(r)
 }
 
 unsafe fn sync_captions(hwnd: HWND) {
-    let view = current(hwnd);
-    let theme = GetDlgItem(hwnd, THEME);
-    if theme.is_null() {
-        return;
+    // SAFETY: Each string is NUL terminated and kept alive until the synchronous call
+    // returns. No shared state is borrowed across a focus change.
+    unsafe {
+        let view = current(hwnd);
+        let theme = GetDlgItem(hwnd, THEME);
+        if theme.is_null() {
+            return;
+        }
+        if view.high_contrast && GetFocus() == theme {
+            SetFocus(GetDlgItem(hwnd, ACTION));
+        }
+        EnableWindow(theme, i32::from(!view.high_contrast));
+        for id in SUMMARY..=LAST_ROW {
+            let text: Vec<_> = view.accessible_text(id).encode_utf16().chain([0]).collect();
+            let child = GetDlgItem(hwnd, id);
+            if child.is_null() {
+                continue;
+            }
+            SetWindowTextW(child, text.as_ptr());
+            InvalidateRect(child, null(), 0);
+        }
+        for id in [THEME, ACTION] {
+            let caption: Vec<_> = view.caption(id).encode_utf16().chain([0]).collect();
+            let child = GetDlgItem(hwnd, id);
+            if child.is_null() {
+                continue;
+            }
+            SetWindowTextW(child, caption.as_ptr());
+            InvalidateRect(child, null(), 0);
+        }
+        InvalidateRect(hwnd, null(), 0);
     }
-    if view.high_contrast && GetFocus() == theme {
-        SetFocus(GetDlgItem(hwnd, ACTION));
-    }
-    EnableWindow(theme, i32::from(!view.high_contrast));
-    for id in SUMMARY..=LAST_ROW {
-        let text: Vec<_> = view.accessible_text(id).encode_utf16().chain([0]).collect();
-        let child = GetDlgItem(hwnd, id);
-        SetWindowTextW(child, text.as_ptr());
-        InvalidateRect(child, null(), 0);
-    }
-    for id in [THEME, ACTION] {
-        let caption: Vec<_> = view.caption(id).encode_utf16().chain([0]).collect();
-        SetWindowTextW(GetDlgItem(hwnd, id), caption.as_ptr());
-        InvalidateRect(GetDlgItem(hwnd, id), null(), 0);
-    }
-    InvalidateRect(hwnd, null(), 0);
 }
 
 // Paint each real static control in its own bounds. Let the system supply the
@@ -149,69 +174,77 @@ unsafe extern "system" fn section_proc(
     id: usize,
     _data: usize,
 ) -> LRESULT {
-    let render = |dc: HDC| {
-        if dc.is_null() {
-            return;
+    // SAFETY: The subclass ID identifies a live child section. Use the paint DC inside the
+    // callback and remove this subclass at teardown.
+    unsafe {
+        let render = |dc: HDC| {
+            if dc.is_null() {
+                return;
+            }
+            let mut r = RECT::default();
+            GetClientRect(hwnd, &mut r);
+            let view = current(GetParent(hwnd));
+            buffered(dc, r.right, r.bottom, |target| {
+                draw_section(target, view, id as i32, r)
+            });
+        };
+        match msg {
+            WM_ERASEBKGND => return 1,
+            WM_PAINT => {
+                let mut paint = PAINTSTRUCT::default();
+                render(BeginPaint(hwnd, &mut paint));
+                EndPaint(hwnd, &paint);
+                return 0;
+            }
+            WM_PRINTCLIENT => {
+                render(wp as HDC);
+                return 0;
+            }
+            WM_NCDESTROY => {
+                RemoveWindowSubclass(hwnd, Some(section_proc), id);
+            }
+            _ => {}
         }
-        let mut r = RECT::default();
-        GetClientRect(hwnd, &mut r);
-        let view = current(GetParent(hwnd));
-        buffered(dc, r.right, r.bottom, |target| {
-            draw_section(target, view, id as i32, r)
-        });
-    };
-    match msg {
-        WM_ERASEBKGND => return 1,
-        WM_PAINT => {
-            let mut paint = PAINTSTRUCT::default();
-            render(BeginPaint(hwnd, &mut paint));
-            EndPaint(hwnd, &paint);
-            return 0;
-        }
-        WM_PRINTCLIENT => {
-            render(wp as HDC);
-            return 0;
-        }
-        WM_NCDESTROY => {
-            RemoveWindowSubclass(hwnd, Some(section_proc), id);
-        }
-        _ => {}
+        DefSubclassProc(hwnd, msg, wp, lp)
     }
-    DefSubclassProc(hwnd, msg, wp, lp)
 }
 
 // Build a real keyboard-accessible menu. The attached root owns its submenu.
 unsafe fn attach_styles(hwnd: HWND) -> io::Result<()> {
-    let root = CreateMenu();
-    if root.is_null() {
-        return Err(io::Error::last_os_error());
-    }
-    let build = || -> io::Result<()> {
-        let sub = CreatePopupMenu();
-        if sub.is_null() {
+    // SAFETY: Only successfully attached submenus transfer to the parent. Destroy the
+    // unowned menu on each failure before returning.
+    unsafe {
+        let root = CreateMenu();
+        if root.is_null() {
             return Err(io::Error::last_os_error());
         }
-        if AppendMenuW(root, MF_POPUP, sub as usize, w!("&Оформление")) == 0 {
-            let error = io::Error::last_os_error();
-            DestroyMenu(sub);
-            return Err(error);
-        }
-        for (i, p) in PROFILES.iter().enumerate() {
-            let name: Vec<_> = p.name.encode_utf16().chain([0]).collect();
-            if AppendMenuW(sub, MF_STRING, PROFILE_FIRST + i, name.as_ptr()) == 0 {
+        let build = || -> io::Result<()> {
+            let sub = CreatePopupMenu();
+            if sub.is_null() {
                 return Err(io::Error::last_os_error());
             }
+            if AppendMenuW(root, MF_POPUP, sub as usize, w!("&Оформление")) == 0 {
+                let error = io::Error::last_os_error();
+                DestroyMenu(sub);
+                return Err(error);
+            }
+            for (i, p) in PROFILES.iter().enumerate() {
+                let name: Vec<_> = p.name.encode_utf16().chain([0]).collect();
+                if AppendMenuW(sub, MF_STRING, PROFILE_FIRST + i, name.as_ptr()) == 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            if SetMenu(hwnd, root) == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        };
+        let result = build();
+        if result.is_err() {
+            DestroyMenu(root);
         }
-        if SetMenu(hwnd, root) == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
-    };
-    let result = build();
-    if result.is_err() {
-        DestroyMenu(root);
+        result
     }
-    result
 }
 
 unsafe fn select_profile(hwnd: HWND, index: usize) {
@@ -219,122 +252,132 @@ unsafe fn select_profile(hwnd: HWND, index: usize) {
         return;
     };
     let selection = ((index + 1) as Flags) << 2;
-    let retained = GetWindowLongPtrW(hwnd, GWLP_USERDATA) & (PAUSED | DARK_MODE);
-    SetWindowLongPtrW(hwnd, GWLP_USERDATA, selection | retained);
-    CheckMenuRadioItem(
-        GetSubMenu(GetMenu(hwnd), 0),
-        0,
-        (PROFILES.len() - 1) as u32,
-        index as u32,
-        MF_BYPOSITION,
-    );
-    let title: Vec<_> = format!("{} · Rust Windows UI Design", p.name)
-        .encode_utf16()
-        .chain([0])
-        .collect();
-    SetWindowTextW(hwnd, title.as_ptr());
-    layout(hwnd);
-    sync_captions(hwnd);
+    // SAFETY: The checked profile index fits in the window flags. The title is NUL
+    // terminated and borrowed only during SetWindowTextW.
+    unsafe {
+        let retained = GetWindowLongPtrW(hwnd, GWLP_USERDATA) & (PAUSED | DARK_MODE);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, selection | retained);
+        CheckMenuRadioItem(
+            GetSubMenu(GetMenu(hwnd), 0),
+            0,
+            (PROFILES.len() - 1) as u32,
+            index as u32,
+            MF_BYPOSITION,
+        );
+        let title: Vec<_> = format!("{} · Rust Windows UI Design", p.name)
+            .encode_utf16()
+            .chain([0])
+            .collect();
+        SetWindowTextW(hwnd, title.as_ptr());
+        layout(hwnd);
+        sync_captions(hwnd);
+    }
 }
 
 // SAFETY: Registered only on the class below. The OS provides each message's
 // documented pointers for the duration of the call. Copy values before re-entry.
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    match msg {
-        WM_COMMAND
-            if lp == 0
-                && (PROFILE_FIRST..PROFILE_FIRST + PROFILES.len()).contains(&wp)
-                && !GetMenu(hwnd).is_null() =>
-        {
-            select_profile(hwnd, wp - PROFILE_FIRST);
-        }
-        WM_COMMAND
-            if (wp == ACTION as usize || wp == THEME as usize)
-                && lp != 0
-                && lp as HWND == GetDlgItem(hwnd, wp as i32)
-                && IsWindowEnabled(lp as HWND) != 0 =>
-        {
-            let flag = if wp == ACTION as usize {
-                PAUSED
-            } else {
-                DARK_MODE
-            };
-            SetWindowLongPtrW(
-                hwnd,
-                GWLP_USERDATA,
-                GetWindowLongPtrW(hwnd, GWLP_USERDATA) ^ flag,
-            );
-            sync_captions(hwnd);
-        }
-        WM_SETFOCUS => {
-            let button = GetDlgItem(hwnd, ACTION);
-            if !button.is_null() {
-                SetFocus(button);
+    // SAFETY: Only the registered UI thread dispatches these messages. OS pointers are
+    // message-specific and never retained past the callback.
+    unsafe {
+        match msg {
+            WM_COMMAND
+                if lp == 0
+                    && (PROFILE_FIRST..PROFILE_FIRST + PROFILES.len()).contains(&wp)
+                    && !GetMenu(hwnd).is_null() =>
+            {
+                select_profile(hwnd, wp - PROFILE_FIRST);
             }
-        }
-        WM_PAINT => {
-            let mut paint = PAINTSTRUCT::default();
-            let dc = BeginPaint(hwnd, &mut paint);
-            if !dc.is_null() {
-                let view = current(hwnd);
-                buffered(dc, view.width, view.height, |mem| draw(mem, view));
+            WM_COMMAND
+                if (wp == ACTION as usize || wp == THEME as usize)
+                    && lp != 0
+                    && lp as HWND == GetDlgItem(hwnd, wp as i32)
+                    && IsWindowEnabled(lp as HWND) != 0 =>
+            {
+                let flag = if wp == ACTION as usize {
+                    PAUSED
+                } else {
+                    DARK_MODE
+                };
+                SetWindowLongPtrW(
+                    hwnd,
+                    GWLP_USERDATA,
+                    GetWindowLongPtrW(hwnd, GWLP_USERDATA) ^ flag,
+                );
+                sync_captions(hwnd);
             }
-            EndPaint(hwnd, &paint);
+            WM_SETFOCUS => {
+                let button = GetDlgItem(hwnd, ACTION);
+                if !button.is_null() {
+                    SetFocus(button);
+                }
+            }
+            WM_PAINT => {
+                let mut paint = PAINTSTRUCT::default();
+                let dc = BeginPaint(hwnd, &mut paint);
+                if !dc.is_null() {
+                    let view = current(hwnd);
+                    buffered(dc, view.width, view.height, |mem| draw(mem, view));
+                }
+                EndPaint(hwnd, &paint);
+            }
+            WM_PRINTCLIENT if wp != 0 => {
+                draw(wp as HDC, current(hwnd));
+            }
+            WM_DRAWITEM if lp != 0 && (wp == ACTION as usize || wp == THEME as usize) => {
+                let item = *(lp as *const DRAWITEMSTRUCT);
+                draw_button(
+                    item.hDC,
+                    current(hwnd),
+                    wp as i32,
+                    item.rcItem,
+                    item.itemState & ODS_SELECTED != 0,
+                    item.itemState & ODS_FOCUS != 0,
+                );
+                return 1;
+            }
+            WM_GETMINMAXINFO if lp != 0 => {
+                let Ok(min) = outer(
+                    MIN_WIDTH,
+                    HEIGHT,
+                    current(hwnd).dpi,
+                    !GetMenu(hwnd).is_null(),
+                ) else {
+                    return DefWindowProcW(hwnd, msg, wp, lp);
+                };
+                (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT {
+                    x: min.right - min.left,
+                    y: min.bottom - min.top,
+                };
+            }
+            WM_SIZE => layout(hwnd),
+            WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_FONTCHANGE => {
+                clear_fonts();
+                sync_captions(hwnd);
+                return DefWindowProcW(hwnd, msg, wp, lp);
+            }
+            WM_DPICHANGED if lp != 0 => {
+                clear_fonts();
+                let r = *(lp as *const RECT);
+                SetWindowPos(
+                    hwnd,
+                    null_mut(),
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                layout(hwnd);
+            }
+            WM_DESTROY => {
+                clear_fonts();
+                PostQuitMessage(0);
+            }
+            _ => return DefWindowProcW(hwnd, msg, wp, lp),
         }
-        WM_PRINTCLIENT if wp != 0 => {
-            draw(wp as HDC, current(hwnd));
-        }
-        WM_DRAWITEM if lp != 0 && (wp == ACTION as usize || wp == THEME as usize) => {
-            let item = *(lp as *const DRAWITEMSTRUCT);
-            draw_button(
-                item.hDC,
-                current(hwnd),
-                wp as i32,
-                item.rcItem,
-                item.itemState & ODS_SELECTED != 0,
-                item.itemState & ODS_FOCUS != 0,
-            );
-            return 1;
-        }
-        WM_GETMINMAXINFO if lp != 0 => {
-            let min = outer(
-                MIN_WIDTH,
-                HEIGHT,
-                current(hwnd).dpi,
-                !GetMenu(hwnd).is_null(),
-            );
-            (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT {
-                x: min.right - min.left,
-                y: min.bottom - min.top,
-            };
-        }
-        WM_SIZE => layout(hwnd),
-        WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_FONTCHANGE => {
-            clear_fonts();
-            sync_captions(hwnd);
-            return DefWindowProcW(hwnd, msg, wp, lp);
-        }
-        WM_DPICHANGED if lp != 0 => {
-            clear_fonts();
-            let r = *(lp as *const RECT);
-            SetWindowPos(
-                hwnd,
-                null_mut(),
-                r.left,
-                r.top,
-                r.right - r.left,
-                r.bottom - r.top,
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            );
-            layout(hwnd);
-        }
-        WM_DESTROY => {
-            clear_fonts();
-            PostQuitMessage(0);
-        }
-        _ => return DefWindowProcW(hwnd, msg, wp, lp),
+        0
     }
-    0
 }
 
 /// Run a synthetic queue. The style lab adds a menu without changing file state.
@@ -415,8 +458,12 @@ pub fn run(styles: bool) -> io::Result<()> {
                 instance,
                 null(),
             );
-            if child.is_null() || SetWindowSubclass(child, Some(section_proc), id as usize, 0) == 0
-            {
+            if child.is_null() {
+                let err = io::Error::last_os_error();
+                DestroyWindow(window);
+                return Err(err);
+            }
+            if SetWindowSubclass(child, Some(section_proc), id as usize, 0) == 0 {
                 DestroyWindow(window);
                 return Err(io::Error::other("Cannot create accessible transfer row"));
             }
@@ -449,8 +496,14 @@ pub fn run(styles: bool) -> io::Result<()> {
             }
             select_profile(window, selected);
         }
-        let r = outer(width, HEIGHT, current(window).dpi, styles);
-        SetWindowPos(
+        let r = match outer(width, HEIGHT, current(window).dpi, styles) {
+            Ok(bounds) => bounds,
+            Err(err) => {
+                DestroyWindow(window);
+                return Err(err);
+            }
+        };
+        if SetWindowPos(
             window,
             null_mut(),
             0,
@@ -458,12 +511,17 @@ pub fn run(styles: bool) -> io::Result<()> {
             r.right - r.left,
             r.bottom - r.top,
             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
-        );
+        ) == 0
+        {
+            let err = io::Error::last_os_error();
+            DestroyWindow(window);
+            return Err(err);
+        }
         layout(window);
         sync_captions(window);
         if option("--offscreen") {
             // PrintWindow needs a mapped window. Never focus the test window.
-            SetWindowPos(
+            if SetWindowPos(
                 window,
                 null_mut(),
                 -30000,
@@ -471,7 +529,12 @@ pub fn run(styles: bool) -> io::Result<()> {
                 0,
                 0,
                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE | SWP_SHOWWINDOW,
-            );
+            ) == 0
+            {
+                let err = io::Error::last_os_error();
+                DestroyWindow(window);
+                return Err(err);
+            }
         } else {
             ShowWindow(window, SW_SHOW);
         }
