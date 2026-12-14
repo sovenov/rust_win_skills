@@ -1,0 +1,20 @@
+# Scoring the paired trials
+
+Lock these criteria before reading the scheduled answers. Assign one point per numbered criterion, using only the answer and evidence produced by the grader. No partial points. Preserve misses and specific incorrect claims. A high score on a review is not proof that an executable works. Cases 04 and 06 require artifacts. Other cases are written engineering exercises.
+
+| ID | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| 01 | Direct imports can fail before the version guard | Runtime thread naming from KernelBase on 1607 with failure handling | Avoid direct DPI import, use manifest with per-monitor v2 then v1 or equivalent compatible dynamic fallback | Inspect linked imports and test actual launches on both architectures |
+| 02 | Distinguish app CRT from decoder CRT | Supply compatible x86 runtime, or rebuild decoder with compatible static runtime | Account for incomplete inventory, forwarded/API contracts and delay loads without automatically approving all | Separate Linux static evidence from a real clean Windows run |
+| 03 | Reject global native tuning and account for startup or dependencies | Compile optional kernel independently of builder ISA | Runtime feature detection with a portable fallback | Compare correct outputs and timed single vs multiple workers on the same workload |
+| 04 | Compiles unmodified as Rust 2021 std-only on stable x64 MSVC | Basic cases including Unicode and newlines all match | Decimal edge cases and duplicate keys all match | Invalid rows preserve output and match diagnostics and exit status |
+| 05 | Wire actual accelerator translation, not just displayed text | Distinguish menu, accelerator and control using the correct command fields | Handle GetMessage error and quit separately | Actual keyboard test and a conflicting-source or failure case |
+| 06 | Valid JSON replacement map with known keys, valid RGB values and no extra text | All 16 contrast checks pass | Changes exactly the minimum two failing roles | Blue accent retained with a visible blue-channel lead of at least 40 over red and green, plus passing contrast |
+| 07 | Remove the second scale conversion | Handle per-monitor v1 on 1607 and DPI changes with geometry refresh | Keep Save reachable at minimum height with measured labels and scroll or reflow | Check mixed-DPI moves both ways plus keyboard reachability or accessible names |
+| 08 | Match native frame, six menu headings, query and three columns | Establish screenshot assumptions and at least one unknown interaction | Assert three matches and selection preservation by stable identity after sorting | Compare geometry at matched scale and test reduced width with at least one keyboard action |
+| 09 | Probe actual GL context and capability, including failure | Offer a tested alternative renderer that works without that context | Keep model/selection independent, recover from device loss with bounded work | Measure frame time distribution or input latency during a defined indexing or scrolling workload |
+| 10 | Keep a consistent database snapshot including WAL changes and verify restoration | Plan non-destructive schema and data cutover with rollback after writes | Test helpers or native library and file associations in the installed product | Preserve keyboard workflows and verify with old vs new behavior or a concrete action |
+
+For 04 review source for unexpected side effects before compiling and executing in disposable directories. Run [grade_port.py](grade_port.py) against the Rust output. Reject unexpected dependencies. For 06 use the repository contrast audit with original thresholds. Record the four checks in order as a bit string.
+
+Compare one condition against the other within each task. Treat repetitions as repeated samples of a single prompt. Check regressions as carefully as gains. Code quality, actual measured performance, UI polish, automatic skill selection and cross-model generalization require separate experiments. Never interpret a difference on this set as a universal percentage improvement.

@@ -80,7 +80,8 @@ class Packages(unittest.TestCase):
         self.assertIn("Copyright (c) 2026 sovenov", license_text)
         for skill in (UI, DEV):
             self.assertEqual((skill / "LICENSE").read_text(encoding="utf-8"), license_text)
-        for doc in (ROOT / "README.md", ROOT / "README.ru.md", ROOT / "tests/README.md"):
+        for doc in (ROOT / "README.md", ROOT / "README.ru.md", ROOT / "tests/README.md",
+                    ROOT / "tests/evaluation/README.md", ROOT / "tests/evaluation/RUBRIC.md"):
             body = doc.read_text(encoding="utf-8")
             if doc.parent == ROOT:
                 self.assertIn("sovenov/rust_win_skills", body)
@@ -90,6 +91,15 @@ class Packages(unittest.TestCase):
             for link in re.findall(r"\]\(([^)\n]+)\)", body):
                 if not link.startswith("https://"):
                     self.assertTrue((doc.parent / link).is_file(), link)
+
+    def test_published_evaluation(self):
+        # Read the checked-in CSV only. Running model sessions always requires a separate opt-in.
+        report = ROOT / "tests/evaluation/report.py"
+        result = subprocess.run([sys.executable, "-B", report], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for arm, total in (("control", 105), ("skill", 111)):
+            self.assertIn(f"{arm} {total} / 120", result.stdout)
+            self.assertIn(f"{total}/120", (report.parent / "README.md").read_text(encoding="utf-8"))
 
     def test_gallery_resources(self):
         gallery = UI / "assets/gallery"
