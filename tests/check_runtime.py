@@ -19,7 +19,8 @@ def run(target, images):
     if sys.platform != "win32" or struct.calcsize("P") != 8:
         raise ValueError("use 64-bit Python on x64 Windows")
     reference = Path(os.environ["SystemRoot"]) / ("SysWOW64" if target.startswith("i686-") else "System32")
-    report = pe.analyze(images, [reference], strict=True, label="build host")
+    schema = Path(os.environ["SystemRoot"]) / "System32/apisetschema.dll"
+    report = pe.analyze(images, [reference], strict=True, label="build host", schema=schema)
     if report["exit_code"] != 0:
         pe.display(report, False)
         raise RuntimeError("unexpected direct import or delay-load issue on the build host")
@@ -39,7 +40,7 @@ def run(target, images):
                 del index["vcruntime140.dll"]
             stream = io.StringIO()
             with patch.object(pe, "index_files", return_value=index), redirect_stdout(stream):
-                code = pe.main([str(exe), "--dll-dir", str(reference), "--json", "--strict"])
+                code = pe.main([str(exe), "--dll-dir", str(reference), "--api-set-schema", str(schema), "--json", "--strict"])
             parsed = json.loads(stream.getvalue())
             rows = [r for r in parsed["images"][0]["imports"] if r["module"] == "vcruntime140.dll"]
             if (not rows or code != int(missing) or code != parsed["exit_code"]

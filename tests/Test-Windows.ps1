@@ -2,7 +2,7 @@
 # Does not start VMs, run an installer or change the installed skills.
 [CmdletBinding()]
 param(
-    # Python 3.10+ with PyYAML and pefile in the testing environment.
+    # Python 3.10+ with PyYAML, Pillow and pefile in the testing environment.
     [string]$Python = 'python',
     # Select one target if only one linker and Rust target are available.
     [ValidateSet('x64','x86')][string[]]$Architecture = @('x64','x86'),
@@ -20,7 +20,7 @@ $ui = Join-Path $PSScriptRoot '../skills/rust-windows-ui-design'
 $demo = Join-Path $ui 'assets/transfer-queue'
 $run = New-Item -ItemType Directory -Path (Join-Path $OutputRoot ([guid]::NewGuid().ToString('N')))
 Write-Host "Local artifacts: $($run.FullName)"
-& $Python -B "$PSScriptRoot/test_skills.py" -v
+& $Python -B -m unittest discover -s $PSScriptRoot -v
 if ($LASTEXITCODE -ne 0) {throw 'Package tests failed'}
 & $Python -B "$ui/scripts/check_contrast.py" "$demo/palette.json"
 if ($LASTEXITCODE -ne 0) {throw 'Contrast audit failed'}

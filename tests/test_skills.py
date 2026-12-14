@@ -385,8 +385,10 @@ class Imports(unittest.TestCase):
             self.assertEqual((report["exit_code"], report["status"]), (2, "review"))
             def strict():
                 return imports.analyze([image], [base], strict=True)
-            self.assertEqual(strict()["totals"], {"info": 2})
-            self.assertEqual(strict()["exit_code"], 0)
+            self.assertEqual(strict()["totals"], {"review": 1, "error": 1})
+            self.assertEqual(strict()["exit_code"], 1)
+            rows.pop()  # The remaining contract needs a matching API set mapping.
+            self.assertEqual(strict()["exit_code"], 2)
             rows.append(imports.Entry("optional.dll", 1, True))
             self.assertEqual(strict()["exit_code"], 2)
             rows.append(imports.Entry("vcruntime140.dll", "memcpy"))

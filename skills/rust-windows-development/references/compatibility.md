@@ -42,10 +42,10 @@ Run from the skill folder, replacing example paths. Use directories from an auth
 python scripts/check_imports.py D:\release\app.exe D:\release\helper.dll --dll-dir D:\image\Windows\System32 --label '1607 x64 14393.0'
 ```
 
-Without directories the tool inventories direct and delayed imports. With directories it compares symbols case-sensitively and modules case-insensitively. The default is conservative. For a known complete set, use the following narrower CI check. Select one architecture at a time and supply only the files expected in this deployment.
+Without directories the tool inventories direct and delayed imports. With directories it compares symbols case-sensitively and modules case-insensitively. The default is conservative. For a known complete set use the following CI check with a matching API schema. Select one architecture at a time and supply only the files expected in this deployment.
 
 ```powershell
-python scripts/check_imports.py D:\release\app.exe --bundle-dir D:\release --dll-dir D:\image\Windows\System32 --strict --json --label '1607 x64 14393.0' > imports.json
+python scripts/check_imports.py D:\release\app.exe --bundle-dir D:\release --dll-dir D:\image\Windows\System32 --api-set-schema D:\image\Windows\System32\apisetschema.dll --strict --json --label '1607 x64 14393.0' > imports.json
 $code = $LASTEXITCODE
 ```
 
@@ -53,14 +53,19 @@ $code = $LASTEXITCODE
 | --- | --- | --- |
 | Direct symbol absent or wrong machine | 1 error | 1 error |
 | Direct ordinary DLL absent, including VCRUNTIME140.dll | 2 review | 1 error |
-| [API set](https://learn.microsoft.com/en-us/windows/win32/apiindex/windows-apisets) or forwarded symbol | 2 review | informational, retained in report |
+| API contract without a proven host, cycle, malformed forward or depth limit | 2 review | 2 review |
+| Resolved contract or forwarded export | Verify final DLL, machine and symbol | Same, missing required DLL is an error |
 | Unresolved delay load or no imports | 2 review | 2 review |
 | All checks within scope completed | 0 | 0 |
 
-Errors take precedence over review. An unreadable file or invalid analysis returns 2 with JSON status `invalid`. Check the report's mode, status, label, counts and symbol sources. Use `--verbose` for text paths. A strict 0 can still contain unknown contracts and forwarding targets. Verify these on the target OS before release. Treat reports as local artifacts because they include paths.
+Errors take precedence over review. An unreadable file or invalid analysis returns 2 with JSON status `invalid`. Check the report's mode, status, label, counts and symbol sources. Use `--verbose` for text paths. Both modes retain every hop in JSON. A missing schema for a contract is a review even in strict mode. Verify the actual release on the target OS. Treat reports as local artifacts because they include paths.
 
 `--bundle-dir` gives flat application DLLs first priority and audits each one's own imports. Pass nested plugin directories and helpers separately with the appropriate search order. Use a separate run for optional plugins with different requirements. A missing file in a partial snapshot only tells you what the snapshot lacks.
 
-Directory order represents one chosen baseline. The Windows loader uses additional rules. Validate module selection before changing code. The tool does not follow forwarding chains, evaluate activation contexts, model ARM64 emulation, detect dynamic loads or inspect unlisted dependencies recursively. Never substitute a host inventory for a baseline or a runtime check.
+The optional schema is the specific **target** [API set](https://learn.microsoft.com/en-us/windows/win32/apiindex/windows-apisets) map read offline from the v6 .apiset section. Use the image's System32 schema with its SysWOW64 libraries for WOW64. Never borrow the host map for an older guest. Unsupported or malformed schemas return 2. Prefer an exact key. For a versioned contract accept a single matching v6 hashed-name prefix with an equal or newer revision and record the resolved key. Honor importer aliases before the default host. Treat ambiguous, newer-than-known or empty mappings as unresolved. This is a conservative approximation of one snapshot.
+
+Follow named and ordinal [export forwarders](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) for at most 32 hops, including forwards back through contracts. Inspect the recorded chain when a final module is missing. Delay-loaded failures remain review items. To test a partial snapshot omit strict mode. Never run a DLL to read its exports.
+
+Directory order represents one chosen baseline. The Windows loader uses additional rules. Validate module selection before changing code. The tool does not evaluate activation contexts, model ARM64 emulation, detect dynamic loads or inspect unlisted dependencies recursively. Never substitute a host inventory for a baseline or a runtime check.
 
 Sources include [Windows release information](https://learn.microsoft.com/en-us/windows/release-health/release-information), [SDK and OS versioning](https://learn.microsoft.com/en-us/windows/apps/get-started/versioning-overview), [DPI manifests](https://learn.microsoft.com/en-us/windows/win32/sbscs/application-manifests) and [run-time linking](https://learn.microsoft.com/en-us/windows/win32/dlls/using-run-time-dynamic-linking).

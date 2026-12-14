@@ -19,8 +19,16 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.10'
-      - run: python -m pip install 'PyYAML>=6,<7' pefile==2024.8.26
-      - run: python -B tests/test_skills.py -v
+      - run: python -m pip install 'PyYAML>=6,<7' pefile==2024.8.26 "Pillow>=11,<14"
+      - run: python -B -m unittest discover -s tests -v
+      - name: Check CPU dispatch with and without AVX2
+        working-directory: skills/rust-windows-development
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user
+          rustup target add x86_64-unknown-linux-musl
+          BUILD_FEATURES=linux-portability-probe rustc --edition 2021 --target x86_64-unknown-linux-musl -C linker=rust-lld -C link-self-contained=yes -C opt-level=3 assets/cpu-dispatch/src/main.rs -o "$RUNNER_TEMP/dispatch-elf"
+          python scripts/verify_cpu.py "$RUNNER_TEMP/dispatch-elf" --qemu "$(command -v qemu-x86_64)"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -45,8 +53,8 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.14'
-      - run: python -m pip install 'PyYAML>=6,<7' pefile==2024.8.26
-      - run: python -B tests/test_skills.py -v
+      - run: python -m pip install 'PyYAML>=6,<7' pefile==2024.8.26 "Pillow>=11,<14"
+      - run: python -B -m unittest discover -s tests -v
       - run: ./tests/Test-VBoxMappings.ps1
         shell: powershell
       - run: ./tests/Test-VBoxMappings.ps1

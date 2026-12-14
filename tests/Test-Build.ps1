@@ -28,5 +28,9 @@ foreach ($arch in 'x86_64','i686') {
     Invoke-CheckedPython @("$PSScriptRoot/check_dispatch.py",$bench[0].Path,$target)
     Invoke-CheckedPython (@("$dev/scripts/check_imports.py") + $samples.Path + $gui.Path + $bench[0].Path) | Out-Null
     Invoke-CheckedPython (@("$PSScriptRoot/check_runtime.py",$target) + $samples.Path + $gui.Path + $bench[0].Path)
+    foreach ($group in @($samples, $gui, $bench)) {
+        $directory = Split-Path -Parent $group[0].Path
+        Invoke-CheckedPython (@("$dev/scripts/inspect_release.py", "--require-hardening", "--symbols", $directory) + @($group.Path))
+    }
     Write-Host "Verified $target"
 }
