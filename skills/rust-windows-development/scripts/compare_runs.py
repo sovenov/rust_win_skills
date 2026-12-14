@@ -49,6 +49,8 @@ def files(root):
     pending = [root]
     while pending:
         for child in pending.pop().iterdir():
+            if child.name == ".record-cli.incomplete":
+                raise ValueError("unfinished CLI recording")
             if kind(child) == "files":
                 pending.append(child)
                 continue

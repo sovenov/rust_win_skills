@@ -290,6 +290,33 @@ class Parity(unittest.TestCase):
         (self.right / "путь/data").write_bytes(b"\xff\n")
         self.assertEqual(self.check_report(1)["changes"][0]["change"], "value")
 
+    def test_record_cli_preserves_streams_and_failed_exit(self):
+        recorder = DEV / "scripts/record_cli.py"
+        stdin = self.left.parent / "input"
+        stdin.write_bytes(b"\x00\xff\r\n")
+        for path, tail in ((self.left, "13,10"), (self.right, "10")):
+            cmd = ("import sys; sys.stdout.buffer.write(sys.stdin.buffer.read()); "
+                   f"sys.stderr.buffer.write(bytes([69,{tail}])); sys.exit(2)")
+            args = [sys.executable, "-B", recorder, "--stdin", stdin, path, "--", sys.executable, "-c", cmd]
+            result = subprocess.run(args, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(subprocess.run(args, capture_output=True).returncode, 2)
+            self.assertEqual((path / "stdout.bin").read_bytes(), stdin.read_bytes())
+            self.assertEqual(json.loads((path / "exit.json").read_text()), {"exit": 2})
+        self.assertEqual((self.left / "stderr.bin").read_bytes(), b"E\r\n")
+        self.assertEqual(self.check_report(1)["changes"], [{"path": "/stderr.bin", "change": "value"}])
+
+    def test_failed_capture_has_no_completion_record(self):
+        recorder = DEV / "scripts/record_cli.py"
+        for path, command in ((self.left, ["missing-record-cli-2c73295a.exe"]),
+                              (self.right, [sys.executable, "-c", "import time; time.sleep(2)"])):
+            run = subprocess.run([sys.executable, "-B", recorder, "--timeout", "0.2", path, "--", *command],
+                                 capture_output=True)
+            self.assertEqual(run.returncode, 2)
+            self.assertFalse((path / "exit.json").exists())
+            self.assertTrue((path / ".record-cli.incomplete").is_file())
+        self.assertEqual(self.check_report(2)["status"], "invalid")
+
     def test_reject_links(self):
         for folder in (self.left, self.right):
             folder.mkdir()

@@ -10,7 +10,7 @@ description: Design, implement, preserve or recreate Rust desktop UI on Windows.
 
 Respect the requested deliverable. For a critique, report concrete findings without editing. For implementation, inspect the real renderer, project constraints, existing styles, focus paths, locale and representative content. Capture a non-sensitive before state when helpful. Keep scope proportional to the change.
 
-When modifying or reproducing a UI, follow [reference and interaction parity](references/reproduction.md). Keep observed commands and state transitions separate from inferred behavior. A visual restyle preserves the app's workflow. A request for a working equivalent includes interaction and recovery.
+When modifying or reproducing a UI, follow [reference and interaction parity](references/reproduction.md). Keep observed commands and state transitions separate from inferred behavior. A visual restyle preserves the app's workflow. A request for a working equivalent includes interaction and recovery. Even a short fidelity specification should name one matched-scale visual comparison and a keyboard path with its expected focus or selection.
 
 ## Choose the design
 

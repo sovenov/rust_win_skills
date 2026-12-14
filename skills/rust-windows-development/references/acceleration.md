@@ -76,6 +76,12 @@ Each run scans 16 MiB + 13 bytes in memory. It checks 212370 LF bytes after ever
 
 The build script rejects unexpected Cargo target features for this example. It cannot inspect arbitrary libraries or all per-crate overrides. A limited path on a new CPU exercises the implementation while the machine still accepts newer instructions. For launch compatibility run the same hashed release on an eligible older device or dedicated validated guest exposing the required floor. Record actual features. Keep physical Intel and AMD checks open if unavailable.
 
+## Choose kernel and worker count independently
+
+SSE4.1, SSE4.2, AVX, AVX2 and FMA answer separate questions. For example, an SSE4.2 CRC32 instruction computes CRC-32C. Substituting it for a different polynomial silently changes the file format. Test fast paths against known bytes, and preserve the intended numeric tolerance when fused operations change rounding. Include AVX-512 only when the selected toolchain supports the exact intrinsics and the workload justifies it.
+
+Measure the same backend with 1, 2, 4 and a sensible upper bound of workers. Include scheduling, partitioning and merging. A small memory scan may get slower with more workers even on a recent CPU. Sweep the input size to find where splitting pays off, cap concurrency during interactive work, and re-evaluate when running inside a VM. Compare peak memory and input latency as well as throughput.
+
 ## GPU and other accelerators
 
 For native UI start with invalidation and visible rows. For complex 2D consider Direct2D with DirectWrite and a tested software renderer. For compute evaluate the project's D3D11/12, Vulkan, OpenCL, CUDA or DirectML path only where the exact runtime, architecture, driver, operator set and 1607 support are verified. For video test the precise codec, profile, format, resolution and quality with the available Quick Sync, NVENC or AMF implementation. A GPU model or successful device creation alone establishes none of these.

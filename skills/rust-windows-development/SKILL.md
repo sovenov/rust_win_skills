@@ -10,7 +10,7 @@ description: Build, maintain, port or reproduce Windows apps in Rust. Use for ex
 
 Establish the deliverable first. A design discussion stays a discussion. For a patch, inspect the failing path, the nearest project instructions, Cargo workspace, lockfile, toolchain, target and existing build scripts. Preserve the app's interface, user data and release conventions.
 
-For existing software, [maintenance and migration](references/migration.md) covers focused fixes, incremental and full rewrites, and functional equivalents from observations. Use [source-specific traps](references/porting.md) only for relevant boundaries. Capture the existing behavior before changing it. Separate observed results, intentional differences and unknowns. A request to port one feature leaves the rest in place.
+For existing software, [maintenance and migration](references/migration.md) covers focused fixes, incremental and full rewrites, and functional equivalents from observations. Use [source-specific traps](references/porting.md) only for relevant boundaries. Capture the existing behavior before changing it. For a CLI replacement [record raw streams and exit status](references/cli-parity.md) and compare a failing case as well as success. Separate observed results, intentional differences and unknowns. A request to port one feature leaves the rest in place.
 
 ## Select the smallest useful check
 

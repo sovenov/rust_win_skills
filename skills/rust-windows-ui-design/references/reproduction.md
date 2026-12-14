@@ -22,6 +22,10 @@ For a functional equivalent with unknown internals, implement from the observabl
 5. Capture comparable states with [Save-Window.ps1](../scripts/Save-Window.ps1) or the renderer's own harness. Compare in the same coordinate space. Align client edges first, then layout, measured text extents, focus, contrast and details. Separate antialiasing, cursor blink and dynamic content from geometry regressions. Never mask a whole area that carries meaningful state.
 6. Verify keyboard traversal, screen-reader names, small windows, long translations, high contrast and changed DPI following [verification](verification.md). Report matched, intentionally changed, inferred and untested behavior separately. Use the Development skill for data migration when available.
 
+## Write testable acceptance criteria
+
+For a small-screen recreation include a visual checkpoint at the reference client size and a second at the narrowest usable width. If DPI is unknown, label the assumed scale. Name measurable landmarks, such as distance from the query baseline to the table header and one row pitch. For keyboard support, specify the actual sequence and the expected focus or selection after the transition. In a localized catalog one test could be Ctrl+F → enter a known suffix → select the first result → sort descending. Verify that the same document remains the target of Open. Mark shortcuts as proposed when only hints are visible.
+
 ## Example acceptance rows
 
 | Initial state | Event | Expected state | Evidence to collect |
