@@ -1,0 +1,59 @@
+name: Verify Rust Windows skills
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.10'
+      - run: python -m pip install 'PyYAML>=6,<7' pefile==2024.8.26
+      - run: python -B tests/test_skills.py -v
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Open the gallery offline in Chromium
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          npx playwright install --with-deps chromium --only-shell
+          node tests/check_gallery.cjs
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ['1.88.0', stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - run: python -m pip install 'PyYAML>=6,<7' pefile==2024.8.26
+      - run: python -B tests/test_skills.py -v
+      - run: ./tests/Test-VBoxMappings.ps1
+        shell: powershell
+      - run: ./tests/Test-VBoxMappings.ps1
+        shell: pwsh
+      - name: Prepare MSVC toolchain
+        run: rustup toolchain install ${{ matrix.rust }} --profile minimal --target x86_64-pc-windows-msvc,i686-pc-windows-msvc --component rustfmt,clippy --no-self-update
+      - name: Build and verify x64 and x86 artifacts
+        env:
+          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+        run: ./tests/Test-Build.ps1 -TargetDirectory "$env:RUNNER_TEMP/rust-examples"
