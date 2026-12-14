@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+  <title>Transfers</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="queue.css">
+  <script defer src="queue.js"></script>
+</head>
+<body>
+  <main>
+    <header><h1 id="title">Transfers</h1><button id="theme">Dark theme</button></header>
+    <section id="progress" aria-label="Transfer progress">
+      <div id="summary"><span id="destination" aria-live="polite">Sending to Archive</span><strong>64%</strong></div>
+      <div id="track" role="progressbar" aria-label="Transfer progress" aria-valuenow="64"></div>
+    </section>
+    <ul id="files">
+      <li id="pdf"><b aria-hidden="true">PDF</b><span>Field notes.pdf</span><small>24 MB</small><strong>Complete</strong></li>
+      <li id="wav"><b aria-hidden="true">WAV</b><span>Studio takes.wav</span><small>80 MB</small><strong id="status">Sending</strong></li>
+      <li id="zip"><b aria-hidden="true">ZIP</b><span>Contact sheet.zip</span><small>16 MB</small><strong>Waiting</strong></li>
+    </ul>
+    <footer><span id="total">3 files    /    120 MB</span><button id="action">Pause</button></footer>
+  </main>
+</body>
+</html>

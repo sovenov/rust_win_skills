@@ -38,6 +38,9 @@ jobs:
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
           npx playwright install --with-deps chromium --only-shell
           node tests/check_gallery.cjs
+          ui=skills/rust-windows-ui-design
+          node "$ui/scripts/capture_html.cjs" "$ui/assets/html-reference/index.html" "$ui/assets/html-reference/plan.json" "$RUNNER_TEMP/html"
+          python -B tests/check_html.py "$RUNNER_TEMP/html"
 
   windows:
     runs-on: windows-2022

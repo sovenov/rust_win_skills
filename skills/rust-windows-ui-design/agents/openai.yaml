@@ -1,6 +1,6 @@
 interface:
   display_name: "Rust Windows UI Design"
-  short_description: "Design or reproduce native Windows interfaces in Rust"
+  short_description: "Turn designs and HTML prototypes into Rust Windows UI"
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
   brand_color: "#174BD7"

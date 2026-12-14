@@ -1,0 +1,31 @@
+import unittest
+from PIL import Image
+from test_skills import UI, load_script
+
+images = load_script(UI / "scripts/compare_ui.py")
+
+
+class Visual(unittest.TestCase):
+    def test_exact_and_alpha(self):
+        a = Image.new("RGBA", (10, 10), "white")
+        b = a.copy()
+        self.assertEqual(images.difference(a, b)[0]["pixels"], 0)
+        b.putpixel((4, 7), (255, 255, 255, 251))
+        stats, mask = images.difference(a, b)
+        self.assertEqual((stats["ratio"], stats["bounds"], mask.getpixel((4, 7))), (0.01, (4, 7, 5, 8), 255))
+        self.assertEqual(images.difference(a, b, 4)[0]["pixels"], 0)
+        with self.assertRaises(ValueError):
+            images.difference(b, b.resize((9, 10)))
+
+    def test_compare_anchors(self):
+        expected = {"scale": 1.25, "elements": {"a": {"bounds": [8, 4, 8, 4], "visible": True, "text": "Save"}}}
+        actual = {"scale": 1.25, "elements": {"a": {"bounds": [10, 5, 10, 5], "visible": True}}}
+        self.assertFalse(images.layout(expected, actual))
+        actual["elements"]["a"].update(bounds=[11, 5, 10, 5], text="Cancel")
+        self.assertEqual(set(images.layout(expected, actual)), {"a", "a.text"})
+        self.assertEqual(set(images.layout(expected, actual, 1)), {"a.text"})
+        actual["elements"].clear()
+        self.assertIn("a", images.layout(expected, actual))
+        actual["scale"] = 1
+        with self.assertRaises(ValueError):
+            images.layout(expected, actual)

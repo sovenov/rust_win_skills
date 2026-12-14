@@ -26,6 +26,20 @@ namespace RustSkills {
             IntPtr lp, uint flags, uint timeout, out UIntPtr result);
         [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint msg, IntPtr wp, IntPtr lp);
         [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr w);
+        [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, out Rect r);
+        [DllImport("user32.dll")] static extern int MapWindowPoints(IntPtr from, IntPtr to, ref Rect r, uint n);
+        [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr mode);
+        public static int[] Bounds(IntPtr w, int id) {
+            IntPtr previous = SetThreadDpiAwarenessContext(new IntPtr(-3));
+            if (previous == IntPtr.Zero) throw new Exception("Thread DPI mode unavailable");
+            try {
+                Rect r;
+                if (!GetWindowRect(GetDlgItem(w,id),out r)) throw new Exception("Missing child");
+                MapWindowPoints(IntPtr.Zero,w,ref r,2);
+                return new int[] {r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top};
+            } finally { SetThreadDpiAwarenessContext(previous); }
+        }
         public static IntPtr Find(int pid) {
             IntPtr handle = IntPtr.Zero;
             EnumWindows(delegate(IntPtr w, IntPtr unused) {
@@ -172,6 +186,13 @@ foreach ($layout in @('wide','compact')) {
             $file = Join-Path $OutputDirectory "$layout-$state.png"
             $mode = if ($state -like 'dark*') { 'dark' } else { 'light' }
             Save-QueueFrame $file @{margin=24;control=36} $baseColors.$mode
+            $elements = @{}
+            $anchors = @{ '#action'=101; '#theme'=102; '#progress'=201; '#pdf'=202; '#wav'=203; '#zip'=204 }
+            foreach ($key in $anchors.Keys) {
+                $elements[$key] = @{visible=$true; bounds=[RustSkills.Fixture]::Bounds($window,$anchors[$key])}
+            }
+            $metadata = @{scale=([RustSkills.Fixture]::GetDpiForWindow($window)/96.0); elements=$elements}
+            $metadata | ConvertTo-Json -Depth 5 | Out-File -LiteralPath "$file.json" -Encoding utf8 -NoClobber
             $hashes += (Get-FileHash -LiteralPath $file).Hash
             if ($state -in @('light','dark-paused')) {[RustSkills.Fixture]::Click($window,101)}
             if ($state -in @('paused','dark')) {[RustSkills.Fixture]::Click($window,102)}

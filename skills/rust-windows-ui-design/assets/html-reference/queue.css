@@ -1,0 +1,53 @@
+/* One CSS pixel is one logical unit at the design scale. */
+:root {
+  --paper:#F8F9FB; --ink:#17223B; --muted:#526079; --accent:#2F50C6;
+  --on-accent:#FFF; --pressed:#233C99; --tint:#E6ECFF; --line:#DCE2ED;
+  --success:#067360; --track:#C4CEE8;
+}
+:root.dark {
+  color-scheme:dark;
+  --paper:#151C29; --ink:#F0F3FB; --muted:#A4B2CD; --accent:#9FB8FF;
+  --on-accent:#101E40; --pressed:#C4D4FF; --tint:#253456; --line:#303B50;
+  --success:#56D5AC; --track:#3B4B6B;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:14px "Segoe UI",sans-serif }
+main { min-width:372px; min-height:max(400px,100vh); padding:18px 24px 24px; display:flex; flex-direction:column }
+header, footer, #summary { display:flex; align-items:center; justify-content:space-between }
+header { height:44px }
+h1 { margin:0; font-size:26px; font-weight:600 }
+button { height:36px; width:116px; border:0; border-radius:7px; padding:0; font:inherit;
+  font-weight:600; background:var(--accent); color:var(--on-accent); cursor:pointer }
+#theme { background:var(--tint); color:var(--accent); position:relative; top:1px }
+button:focus { outline:2px solid currentColor; outline-offset:-5px }
+button:active { background:var(--pressed) }
+#theme:active { background:var(--line) }
+#progress { height:48px; margin:14px -24px 0; padding:2px 24px 0 }
+#summary { height:22px; color:var(--muted) }
+strong { font-weight:600; color:var(--accent) }
+#summary strong { font-size:15px }
+#track, #track::before { border-radius:3px; height:6px; background:var(--track) }
+#track { margin-top:10px }
+#track::before { display:block; content:""; width:64%; background:var(--accent) }
+ul { padding:0; margin:13px -24px 1px; list-style:none }
+li { position:relative; padding:0 24px; height:60px; display:grid; align-items:center; grid-template-columns:50px 1fr auto 106px;
+  font-weight:600; text-align:right }
+li:not(:last-child)::after { content:""; position:absolute; left:24px; right:24px; bottom:0; height:1px; background:var(--line) }
+li > * { transform:translateY(-1px) }
+li span { text-align:left }
+b { display:grid; place-items:center; width:38px; height:34px; border-radius:7px;
+  font-size:11px; font-weight:600; color:var(--accent); background:var(--tint) }
+small { font-size:13px; font-weight:400; color:var(--muted) }
+#pdf strong { color:var(--success) }
+#zip strong { color:var(--muted) }
+footer { margin-top:auto; border-top:1px solid var(--line); padding-top:21px; color:var(--muted) }
+#total { white-space:pre }
+@media (width < 480px) {
+  li { grid-template-columns:50px 1fr auto }
+  small { display:none }
+}
+@media (forced-colors:active) {
+  button { border:1px solid ButtonText }
+  #track { border:1px solid CanvasText }
+  #track::before { background:Highlight; height:100%; forced-color-adjust:none }
+}

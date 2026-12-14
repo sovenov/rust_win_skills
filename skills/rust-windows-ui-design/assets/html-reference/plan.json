@@ -1,0 +1,13 @@
+{
+  "viewports": {"wide": [568, 400], "compact": [372, 400], "below": [479, 400], "at": [480, 400]},
+  "scales": [1, 1.25, 1.5],
+  "locale": "en-US",
+  "selectors": ["#title", "#theme", "#progress", "#summary", "#destination", "#track", "#pdf", "#wav", "#wav small", "#status", "#zip", "#total", "#action"],
+  "states": [
+    {"id": "light", "actions": [["key","Tab"]], "focus": "#theme", "text": {"#action":"Pause", "#theme":"Dark theme"}},
+    {"id": "paused", "actions": [["key","Tab"],["key","Space"]], "focus": "#action", "text": {"#status":"Paused", "#action":"Resume"}},
+    {"id": "dark-paused", "actions": [["click","#theme"]], "focus": "#theme", "text": {"#theme":"Light theme", "#action":"Resume"}},
+    {"id": "dark", "actions": [["click","#action"]], "focus": "#action", "text": {"#status":"Sending", "#theme":"Light theme"}},
+    {"id": "reset", "actions": [["key","Shift+Tab"],["key","Enter"]], "focus": "#theme", "text": {"#action":"Pause", "#theme":"Dark theme"}}
+  ]
+}
