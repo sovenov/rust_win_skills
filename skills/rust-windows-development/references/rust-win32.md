@@ -20,6 +20,34 @@ for effect in effects {
 - On a worker, own any input that crosses threads. Deliver a bounded queue of owned results via a wakeup message, coalesce redundant work and discard stale generations. Handle PostMessage failure, disconnection, closing a window mid-task and cancellation. A queued raw pointer can leak when its target goes away. Avoid joining a worker that is waiting for the UI thread.
 - Preserve Windows paths as `Path` or `OsStr`. Use wide APIs and explicit NUL termination when required. Reject embedded NUL before a NUL-terminated call. Keep buffers and any referenced structures live until the API is done. Capture `last_os_error` immediately only for calls that define it. Preserve HRESULT and context for COM errors. Balance COM initialization on the owning thread, including successful S_FALSE. Respect apartment boundaries.
 
+## Prove the unsafe boundary
+
+For new examples and changed FFI paths enforce `unsafe_op_in_unsafe_fn`, `clippy::undocumented_unsafe_blocks` and `clippy::missing_safety_doc`. Each unsafe block or impl needs an adjacent `// SAFETY:` explaining the actual invariants. State who owns the allocation or handle, its bounds and lifetime, permissible threads, what can re-enter and who releases it. Group only operations that share those facts. Document every public unsafe function with a `# Safety` section specifying caller obligations. If callers can violate an invariant through safe code, narrow the interface or make those preconditions explicit in an unsafe API. A comment cannot make an invalid call correct.
+
+Prefer a safe library abstraction when it covers the requirement. For an owned raw handle check **that function's** failure value before constructing a wrapper. Transfer ownership only once. This example requires windows-sys Win32_Foundation, Win32_Security and Win32_System_Threading.
+
+```rust
+use std::{io, os::windows::io::{FromRawHandle, OwnedHandle}, ptr::null};
+use windows_sys::Win32::System::Threading::CreateEventW;
+
+fn new_signal() -> io::Result<OwnedHandle> {
+    // SAFETY: Default security, unnamed auto-reset event. Both optional pointers
+    // are null. No pointer or callback escapes this call.
+    let event = unsafe { CreateEventW(null(), 0, 0, null()) };
+    if event.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: A successful CreateEventW returns one owned CloseHandle handle.
+    // This is the only transfer. No manual close occurs after this point.
+    Ok(unsafe { OwnedHandle::from_raw_handle(event) })
+}
+```
+
+- CreateFileW signals failure with INVALID_HANDLE_VALUE. LoadIconW returns NULL on failure and a shared icon on success. Capture a documented [last error](https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-getlasterror) immediately, before formatting, cleanup or another API call. InitCommonControlsEx documents only BOOL. Return an operation-specific error there. For HRESULT use its success convention and retain the original code.
+- For ambiguous GetWindowLongPtrW/SetWindowLongPtrW zero, clear the last error immediately before the call and check it immediately after a zero result. Never use stale thread state as evidence. Keep the original error when cleanup also fails.
+- In callback and production input paths use explicit Result handling. Surface failure once, keep the previous document, restore control state and allow retry. Avoid unwrap, expect, direct indexing of foreign values and panics crossing the window procedure. Allow justified test assertions. On existing projects scope lint changes to the requested work. Review exceptions individually.
+- Test a failure immediately after allocation, a callback during shutdown, double close attempts, invalid Unicode boundaries and cancellation with a queue full. Verify no stale updates or handle growth. For pure Rust state transitions add deterministic tests independent of the Windows message pump.
+
 ## Review a message loop
 
 For [GetMessageW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getmessagew), handle −1 as an error and 0 as quit. Only translate or dispatch a retrieved message. Respect the framework's event loop if there is one. Match `WM_COMMAND` by source and command ID. A control notification includes an HWND. An accelerator carries 1 in the high word of `wParam`. Avoid dispatching a message twice after successful translation. Keep a diagnostic path for initialization and pump failures in a GUI-subsystem executable.
