@@ -24,6 +24,8 @@ Write-Host "Local artifacts: $($run.FullName)"
 if ($LASTEXITCODE -ne 0) {throw 'Package tests failed'}
 & $Python -B "$ui/scripts/check_contrast.py" "$demo/palette.json"
 if ($LASTEXITCODE -ne 0) {throw 'Contrast audit failed'}
+& "$PSScriptRoot/Test-VBoxMappings.ps1"
+$starters = @(& "$dev/scripts/Test-RustTargets.ps1" -Project "$dev/assets/windows-starters" -Architecture $Architecture -Offline:$Offline -TargetDirectory $TargetDirectory)
 $devices = @(& "$ui/scripts/Test-D3D11.ps1")
 if (($devices.Driver -join ',') -ne 'Hardware,WARP') {throw 'Missing D3D11 probe result'}
 foreach ($device in $devices) {
@@ -47,6 +49,9 @@ foreach ($target in ($Architecture | Select-Object -Unique)) {
         throw "Unexpected compiler target for $target"
     }
     $features | ConvertTo-Json | Set-Content -LiteralPath "$folder/cpu-features.json" -Encoding UTF8
+    $samples = @($starters | Where-Object Target -eq "$arch-pc-windows-msvc")
+    & $Python -B "$PSScriptRoot/check_starters.py" $samples.Path
+    if ($LASTEXITCODE -ne 0) {throw "Starter checks failed for $target"}
     $example = @($cpu | Where-Object Target -eq "$arch-pc-windows-msvc")
     if ($example.Count -ne 1 -or $example[0].Binary -ne 'cpu-dispatch' -or
         (Get-FileHash -LiteralPath $example[0].Path).Hash -ne $example[0].SHA256) {

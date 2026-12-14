@@ -15,6 +15,7 @@ For existing software, [maintenance and migration](references/migration.md) cove
 ## Select the smallest useful check
 
 - For a new app using this skill, default to Windows 10 1607 (build 14393) through newer Windows, stable Rust and x64 MSVC. State assumptions. Honor an explicit product matrix, including other architectures. In an existing app, preserve the declared minimum. Flag a conflict with a requested lower minimum before promising support.
+- For a new console, native window or notification-area project, consider the [standalone starters](references/starters.md). For Linux, WSL, CI, VMware or a PC without a VM, choose [environment-specific checks](references/environments.md).
 - For a new app, a structural change, settings or background jobs, consult [architecture and reliability](references/architecture.md). Start with a working end-to-end path, including its failure case.
 - For a dependency, new Windows API, launch failure or minimum-OS review, follow [compatibility](references/compatibility.md). Verify the **shipped files**, including helpers and installer. A successful build on a recent SDK establishes only buildability.
 - For threading, hangs, unsafe bindings and resource ownership, use [Rust and Win32](references/rust-win32.md). Keep Windows-specific unsafety at a small boundary. Protect against synchronous re-entry.
