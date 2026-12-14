@@ -26,6 +26,9 @@ def check(path, *, console=False):
                 if level is None or level.get("level") != "asInvoker" or level.get("uiAccess") != "false":
                     raise ValueError(f"Unexpected execution level in {path}")
                 continue
+            supported = xml.find(".//{urn:schemas-microsoft-com:compatibility.v1}supportedOS")
+            if supported is None or supported.get("Id", "").lower() != "{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}":
+                raise ValueError(f"Missing Windows 10/11 compatibility declaration in {path}")
             dpi = xml.findtext(".//{*}dpiAwareness", "").replace(" ", "")
             if dpi != "PerMonitorV2,PerMonitor":
                 raise ValueError(f"Wrong DPI manifest in {path}")

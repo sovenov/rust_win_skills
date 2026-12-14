@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 import yaml
@@ -280,6 +281,62 @@ class Imports(unittest.TestCase):
             (b / "test.DLL").touch()
             self.assertEqual(imports.index_files([a, b]), {"test.dll": a / "TEST.dll"})
             self.assertFalse(imports.index_files([Path(folder)]))
+
+    def test_import_modes_and_coverage(self):
+        arch = 0x8664
+        image = Path("app.exe")
+        rows = [imports.Entry("api-ms-win-test.dll", "Call"),
+                imports.Entry("kernel32.dll", "Move")]
+        def inspect(path, *, exports=False):
+            if exports:
+                return arch, {"Move": "KernelBase.Move"}
+            return arch, rows
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(imports, "inspect", inspect):
+            base = Path(temp)
+            (base / "kernel32.dll").touch()
+            report = imports.analyze([image], [base])
+            self.assertEqual((report["exit_code"], report["status"]), (2, "review"))
+            def strict():
+                return imports.analyze([image], [base], strict=True)
+            self.assertEqual(strict()["totals"], {"info": 2})
+            self.assertEqual(strict()["exit_code"], 0)
+            rows.append(imports.Entry("optional.dll", 1, True))
+            self.assertEqual(strict()["exit_code"], 2)
+            rows.append(imports.Entry("vcruntime140.dll", "memcpy"))
+            report = strict()
+            self.assertEqual(report["exit_code"], 1)
+            self.assertEqual(report["images"][0]["counts"]["unresolved-dll"], 1)
+            self.assertEqual(imports.analyze([image], [base])["exit_code"], 2)
+            rows.append(imports.Entry("kernel32.dll", "Missing"))
+            self.assertEqual(imports.analyze([image], [base])["exit_code"], 1)
+
+    def test_bundle_dependency_and_priority(self):
+        arch = 0x14c
+        def inspect(path, *, exports=False):
+            if exports:
+                return arch, {"Run": None}
+            if path.suffix == ".dll":
+                return arch, [imports.Entry("vcruntime140.dll", 3)]
+            return arch, [imports.Entry("plugin.dll", "Run")]
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(imports, "inspect", inspect):
+            base, local = Path(temp), Path(temp) / "pkg"
+            local.mkdir()
+            for path in (base, local):
+                (path / "plugin.dll").touch()
+            report = imports.analyze([local / "app.exe"], [base], bundle=local, strict=True)
+            image, plugin = report["images"]
+            self.assertEqual(report["exit_code"], 1)
+            self.assertEqual(image["imports"][0]["source"], str(local / "plugin.dll"))
+            self.assertEqual(plugin["counts"], {"unresolved-dll": 1})
+
+    def test_json_invalid(self):
+        for args in ([], ["--strict"]):
+            run = subprocess.run([sys.executable, imports.__file__, "--json", *args, DEV / "SKILL.md"],
+                                 capture_output=True)
+            self.assertEqual(run.returncode, 2)
+            self.assertEqual(json.loads(run.stdout)["status"], "invalid")
 
     def test_invalid_image(self):
         result = subprocess.run([sys.executable, imports.__file__, DEV / "SKILL.md"], capture_output=True)

@@ -4,10 +4,13 @@
 
 Record the exact Windows edition, build including revision, process architecture, packaging mode and artifact hash. Reproduce with an ordinary local account in a clean environment. Keep development PATH entries and unrelated runtimes out of the test. Distinguish a failure before the first application log from a failure opening a particular feature.
 
-For a new 1607 product use 14393 as the compatibility floor. The oldest release media and a serviced installation may have different exports. Record which you used. The target Rust version, the crate's Rust minimum (MSRV), Windows SDK version and oldest working OS answer different questions. A Cargo Windows target or a supportedOS manifest alone cannot enforce the OS floor.
+For a new 1607 product use 14393 as the compatibility floor. [Enterprise 2016 LTSB](https://learn.microsoft.com/en-us/lifecycle/products/windows-10-2016-ltsb) reached the end of extended support on 13 October 2026. Check the actual edition and [ESU enrollment](https://learn.microsoft.com/en-us/windows/whats-new/ltsc/enable-extended-security-updates-windows-10-ltsb-2016) separately from binary compatibility. Preserve a different product floor. The oldest release media and a serviced installation may have different exports. Record which you used. The target Rust version, the crate's Rust minimum (MSRV), Windows SDK version and oldest working OS answer different questions. A Cargo Windows target or a supportedOS manifest alone cannot enforce the OS floor.
 
 | Decision | Consequence for build 14393 |
 | --- | --- |
+| [SetThreadDescription](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreaddescription) | On 1607 use runtime linking from KernelBase.dll. Skip thread naming on failure. Even an optional direct import can prevent startup. |
+| [DWM window attributes](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute) | Check the individual attribute. Windows 11 corner preferences and the system backdrop (build 22621+) need a normal frame and opaque fill fallback. Handle failure even on recent builds. |
+| OpenGL via glow | Attempt the requested context and check the actual GL version and extensions. A VM or remote session can lack the required driver. Offer a tested software or alternate backend before constructing the main UI. |
 | [GetDpiForWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow) | Available on 1607 for desktop apps. Handle zero for invalid windows. |
 | [GetDpiForSystem](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforsystem) | Available on 1607. A system DPI value alone does not identify the active awareness mode. |
 | [SetProcessDpiAwarenessContext](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setprocessdpiawarenesscontext) | Requires 1703. Prefer a DPI manifest with `PerMonitorV2, PerMonitor` and handle per-monitor v1. |
@@ -39,7 +42,24 @@ Run from the skill folder, replacing example paths. Use directories from an auth
 python scripts/check_imports.py D:\release\app.exe D:\release\helper.dll --dll-dir D:\image\Windows\System32 --label '1607 x64 14393.0'
 ```
 
-Without directories the tool inventories direct and delayed imports. With directories it compares symbols case-sensitively, module names case-insensitively. Exit 0 means inventory completed or all directly checked imports matched. Exit 1 means a required symbol or architecture mismatch against the supplied files. Exit 2 means invalid input or incomplete evidence. Missing files, [API set contracts](https://learn.microsoft.com/en-us/windows/win32/apiindex/windows-apisets), forwarded exports and unresolved delayed imports require review. For a completed comparison, a mismatch takes precedence over unresolved symbols.
+Without directories the tool inventories direct and delayed imports. With directories it compares symbols case-sensitively and modules case-insensitively. The default is conservative. For a known complete set, use the following narrower CI check. Select one architecture at a time and supply only the files expected in this deployment.
+
+```powershell
+python scripts/check_imports.py D:\release\app.exe --bundle-dir D:\release --dll-dir D:\image\Windows\System32 --strict --json --label '1607 x64 14393.0' > imports.json
+$code = $LASTEXITCODE
+```
+
+| Finding | Default | Strict |
+| --- | --- | --- |
+| Direct symbol absent or wrong machine | 1 error | 1 error |
+| Direct ordinary DLL absent, including VCRUNTIME140.dll | 2 review | 1 error |
+| [API set](https://learn.microsoft.com/en-us/windows/win32/apiindex/windows-apisets) or forwarded symbol | 2 review | informational, retained in report |
+| Unresolved delay load or no imports | 2 review | 2 review |
+| All checks within scope completed | 0 | 0 |
+
+Errors take precedence over review. An unreadable file or invalid analysis returns 2 with JSON status `invalid`. Check the report's mode, status, label, counts and symbol sources. Use `--verbose` for text paths. A strict 0 can still contain unknown contracts and forwarding targets. Verify these on the target OS before release. Treat reports as local artifacts because they include paths.
+
+`--bundle-dir` gives flat application DLLs first priority and audits each one's own imports. Pass nested plugin directories and helpers separately with the appropriate search order. Use a separate run for optional plugins with different requirements. A missing file in a partial snapshot only tells you what the snapshot lacks.
 
 Directory order represents one chosen baseline. The Windows loader uses additional rules. Validate module selection before changing code. The tool does not follow forwarding chains, evaluate activation contexts, model ARM64 emulation, detect dynamic loads or inspect unlisted dependencies recursively. Never substitute a host inventory for a baseline or a runtime check.
 

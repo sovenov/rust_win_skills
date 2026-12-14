@@ -25,6 +25,14 @@ See [x64 and x86 delivery](targets.md) for automated builds, a per-user installe
 - For a distributed binary, record the [CPU baseline and optional paths](acceleration.md) for each architecture. Check compiler and native build flags in the actual release job. Exercise the oldest supported path and report which backend ran.
 - [Inspect imports](compatibility.md) of the exact staged images. Hash the final artifact with `Get-FileHash`. Use that artifact in the runtime test.
 
+## MSVC runtime decision
+
+For a missing `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` or `MSVCP140.dll`, identify the importing EXE **or DLL** first. Audit helpers, plugins and their native dependencies. Check the process architecture and inspect the installed package on a clean image, including paths used on first feature activation.
+
+- For a self-contained MSVC build use target-scoped `-C target-feature=+crt-static` like the [CPU example](../assets/cpu-dispatch/.cargo/config.toml) when the dependency graph supports it. Build from the directory that discovers this config. Keep allocation and deallocation in the same module across FFI. Verify final imports even when the main EXE uses a static CRT.
+- For dynamic CRT arrange a compatible [Microsoft Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) for **each process architecture**, at least as recent as the toolset used, with a supported OS range. Test missing, existing and newer runtime cases including offline installation if promised. Never replace a newer system runtime.
+- For permitted [application-local deployment](https://learn.microsoft.com/en-us/cpp/windows/deployment-in-visual-cpp) use the matching redistributable files from the toolchain, document servicing, and verify under a clean account. Never copy DLLs from System32 or ship debug CRTs.
+
 ## Target run
 
 Use a disposable VM or designated test machine with the requested build. Confirm the environment is ready before using it. Stay within the authorized test instance. Restoring a snapshot discards later state. Use a clone or explicit approval for that operation. Keep credentials out of chat, command lines, screenshots and the repository. A narrow guest transfer works without sharing the host project or enabling network access.

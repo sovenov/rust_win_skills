@@ -15,13 +15,16 @@ $info = & $VBoxManage showvminfo $VM --machinereadable
 if ($LASTEXITCODE -ne 0 -or $info -notcontains 'VMState="running"') { throw 'Expected a running test VM.' }
 $keys = @{}
 foreach ($line in $info) {
-    if ($line -match '^(SharedFolder(?:Name|Path)(?:Global|Transient)Mapping\d+)="(.*)"$') {
+    if ($line -match '^(SharedFolder(?:Name|Path)(?:Global|Machine|Transient)Mapping\d+)="(.*)"$') {
+        if ($keys.ContainsKey($Matches[1])) { throw 'Duplicate shared folder property.' }
         $keys[$Matches[1]] = $Matches[2].Replace('\\','\')
     }
 }
 $shares = @($keys.Keys | Where-Object { $_ -like 'SharedFolderName*' -and $keys[$_] -ceq $ShareName })
 if ($shares.Count -ne 1) { throw 'Need exactly one matching VirtualBox share.' }
-$root = Get-Item -LiteralPath $keys[$shares[0].Replace('Name','Path')]
+$pathKey = $shares[0].Replace('Name','Path')
+if (-not $keys.ContainsKey($pathKey) -or -not $keys[$pathKey]) {throw 'Missing share path.'}
+$root = Get-Item -LiteralPath $keys[$pathKey]
 if (-not $root.PSIsContainer -or $root.PSProvider.Name -ne 'FileSystem') {throw 'Invalid share path.'}
 $inputs = @($Exe | ForEach-Object { Get-Item -LiteralPath $_ })
 $seen = @{}

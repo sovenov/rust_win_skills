@@ -1,6 +1,7 @@
 """Inventory Windows PE imports or compare them with selected DLL directories."""
 
 import argparse
+import json
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,7 +65,7 @@ def compare(entry, machine, candidate):
     if entry.dll.startswith(("api-ms-", "ext-ms-")):
         return "api-set"
     if candidate is None:
-        return "unresolved-dll"
+        return "review-delay" if entry.delayed else "unresolved-dll"
     target, exports = candidate
     if target != machine:
         return "review-delay" if entry.delayed else "wrong-machine"
@@ -92,69 +93,114 @@ def index_files(directories):
     return files
 
 
-def run(args):
-    files = index_files(args.dll_dir)
+def severity(result, strict):
+    if result in {"wrong-machine", "missing-symbol"} or (strict and result == "unresolved-dll"):
+        return "error"
+    if result in {"api-set", "forwarded"}:
+        return "info" if strict else "review"
+    if result in {"unresolved-dll", "review-delay", "empty"}:
+        return "review"
+    return "ok"
+
+
+def analyze(images, directories, *, bundle=None, strict=False, label=""):
+    """Audit each explicitly selected image. Never follow a path supplied by a PE."""
+    if strict and not directories:
+        raise ValueError("--strict needs --dll-dir for a complete reference set")
+    local = index_files([bundle]) if bundle else {}
+    files = {**index_files(directories), **local}
+    comparing = bool(directories or bundle)
     cache = {}
-    status = 0
-    print("Comparison" if args.dll_dir else "Inventory only", args.label)
-    for path in args.images:
+    totals = Counter()
+    report = dict(mode="strict" if strict else "compare" if comparing else "inventory",
+                  label=label, directories=[str(d) for d in directories],
+                  bundle=str(bundle) if bundle else None, images=[])
+    # Include bundled libraries even if they are only loaded dynamically.
+    for path in dict.fromkeys([*images, *sorted(local.values())]):
         machine, entries = inspect(path)
-        print(f"{path.name}  machine=0x{machine:04X}  imports={len(entries)}")
+        rows = []
         counts = Counter()
-        reported = set()
         if not entries:
-            print("No imports found. Inspect the image and its runtime loads manually.")
-            status = status or 2
+            totals["review"] += 1
+            counts["empty"] += 1
         for entry in entries:
-            symbol = entry.symbol if isinstance(entry.symbol, str) else f"#{entry.symbol}"
-            kind = "delay" if entry.delayed else "direct"
-            if not args.dll_dir:
-                print(f"  {kind} {entry.dll}!{symbol}")
-                continue
-            if entry.dll not in cache and entry.dll in files and not entry.dll.startswith(
-                ("api-ms-", "ext-ms-")
-            ):
-                cache[entry.dll] = inspect(files[entry.dll], exports=True)
-            result = compare(entry, machine, cache.get(entry.dll))
-            counts[result] += 1
-            if result in ("missing-symbol", "wrong-machine"):
-                status = 1
-            elif result != "matched":
-                status = status or 2
-            if result == "matched" and not args.verbose:
-                continue
-            if result in ("api-set", "unresolved-dll", "wrong-machine") and not args.verbose:
-                key = (result, kind, entry.dll)
-                if key not in reported:
-                    print(f"  {result} {kind} {entry.dll}")
-                    reported.add(key)
-                continue
-            detail = ""
-            if result == "forwarded":
-                detail = " -> " + cache[entry.dll][1][entry.symbol]
-            print(f"  {result} {kind} {entry.dll}!{symbol}{detail}")
-        if args.dll_dir:
-            print("  " + " ".join(f"{key}={counts[key]}" for key in sorted(counts)))
-    if args.dll_dir:
-        for dll in sorted(cache):
-            print(f"  {dll} from {files[dll]}")
-    print("Static evidence only. Test the shipping configuration on the target OS.")
-    return status
+            row = dict(module=entry.dll, symbol=entry.symbol,
+                       kind="delay" if entry.delayed else "direct")
+            if comparing:
+                candidate = None if entry.dll.startswith(("api-ms-", "ext-ms-")) else files.get(entry.dll)
+                if candidate is not None:
+                    if candidate not in cache:
+                        cache[candidate] = inspect(candidate, exports=True)
+                    row["source"] = str(candidate)
+                result = compare(entry, machine, cache.get(candidate))
+                if result == "forwarded":
+                    row["forward"] = cache[candidate][1][entry.symbol]
+                level = severity(result, strict)
+                totals[level] += 1
+                counts[result] += 1
+                row.update(result=result, severity=level)
+            rows.append(row)
+        report["images"].append(dict(path=str(path), machine=f"0x{machine:04X}",
+                                     counts=dict(counts), imports=rows))
+    code = 1 if totals["error"] else 2 if totals["review"] else 0
+    report.update(exit_code=code, totals=dict(totals), status=("complete", "mismatch", "review")[code])
+    return report
 
 
-def main():
+def display(report, verbose):
+    print(report["mode"], report["label"])
+    for image in report["images"]:
+        print(f"{Path(image['path']).name}  machine={image['machine']}  imports={len(image['imports'])}")
+        reported = set()
+        for row in image["imports"]:
+            result = row.get("result", "")
+            if result == "matched" and not verbose:
+                continue
+            module, kind, symbol = row["module"], row["kind"], row["symbol"]
+            prefix = f"{row['severity']} {result} " if result else ""
+            if result in {"api-set", "unresolved-dll", "wrong-machine"} and not verbose:
+                key = (kind, module)
+                if key in reported:
+                    continue
+                reported.add(key)
+                print(f"  {prefix}{kind} {module}")
+                continue
+            suffix = " -> " + row["forward"] if "forward" in row else ""
+            if verbose and "source" in row:
+                suffix += " from " + row["source"]
+            print(f"  {prefix}{kind} {module}!{'#' if isinstance(symbol, int) else ''}{symbol}{suffix}")
+        if image["counts"]:
+            print("  " + "  ".join(f"{k}={v}" for k, v in sorted(image["counts"].items())))
+    print(f"{report['status']}. Static evidence only. Test the shipping configuration on the target OS.")
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("images", type=Path, nargs="+", help="shipping EXE/DLL files")
     parser.add_argument("--dll-dir", type=Path, action="append", default=[],
                         help="reference DLL directory, repeat in desired priority order")
+    parser.add_argument("--bundle-dir", type=Path,
+                        help="also inspect every DLL directly in this directory and prefer those copies")
+    parser.add_argument("--strict", action="store_true",
+                        help="assume a complete baseline, fail on missing required DLLs, report contracts and forwards as info")
     parser.add_argument("--label", default="", help="reference OS build and architecture")
-    parser.add_argument("--verbose", action="store_true", help="print every symbol")
-    args = parser.parse_args()
+    parser.add_argument("--verbose", action="store_true", help="print every symbol and selected path")
+    parser.add_argument("--json", action="store_true", help="write all findings as one JSON document")
+    args = parser.parse_args(argv)
     try:
-        return run(args)
+        report = analyze(args.images, args.dll_dir, bundle=args.bundle_dir,
+                         strict=args.strict, label=args.label)
     except (OSError, ValueError, pefile.PEFormatError) as exc:
-        print(f"Cannot complete analysis: {exc}", file=sys.stderr)
+        if args.json:
+            print(json.dumps(dict(status="invalid", exit_code=2, error=str(exc))))
+        else:
+            print(f"Cannot complete analysis: {exc}", file=sys.stderr)
         return 2
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        display(report, args.verbose)
+    return report["exit_code"]
 
 
 if __name__ == "__main__":
